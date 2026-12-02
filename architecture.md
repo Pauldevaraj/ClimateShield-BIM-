@@ -768,7 +768,9 @@ The brief says not to expand scope without approval. Post-MVP work (D12–D14, t
 **Decision: demo freeze (Option A).**
 
 - The MVP is frozen at commit `70f2c01` on the **`demo`** branch (no tag; the branch is the freeze). The app code at that commit is identical to the merged MVP (PR #2); later commits on `main` before the freeze changed documentation only.
-- The Vercel project's **production branch is `demo`**, so merges to `main` cannot change the demo; `main` and pull requests get preview deployments. Vercel Functions run in Singapore (`sin1`), next to the database.
+- The demo runs on the Vercel project `climateshield-bim-mockups` (https://climateshield-bim-mockups.vercel.app), linked to this repository. Its production branch should be `demo` (Settings → Environments → Production → Branch Tracking); `main` and pull requests get preview deployments.
+- **Safeguard:** the project's *Ignored Build Step* skips any production build whose branch is not `demo`. Even if the production branch were set to `main`, a merge to `main` cannot replace the demo.
+- Vercel Functions run in Singapore (`sin1`), next to the database. Framework Next.js, Node 22.
 - Only demo-critical fixes go to `demo` (by pull request), and each one is also merged back to `main`.
 - Backend work merges to `main` normally.
 - The §12.2 walkthrough must pass on the demo deployment, including offline, before the demonstration.
