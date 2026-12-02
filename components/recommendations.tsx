@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { RiskBadge } from "@/components/risk-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { characteristicDefinition, climateDataset, hazardLabel, optionLabel } from "@/lib/data";
+import { useReferenceData } from "@/components/reference-data-provider";
 import type { InterventionScenario } from "@/lib/recommendations";
 import type { Assessment, HazardId, HazardResult, Recommendation } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,12 @@ function ScoreCell({ result }: { result: HazardResult }) {
 }
 
 function BeforeAfter({ scenario }: { scenario: InterventionScenario }) {
+  const {
+    data: { climate: climateDataset },
+    hazardLabel,
+    characteristicDefinition,
+    optionLabel,
+  } = useReferenceData();
   const { before, after, comparisons, changes } = scenario;
   const location =
     climateDataset.locations.find((l) => l.id === before.input.location)?.name ?? before.input.location;
@@ -136,6 +142,7 @@ function BeforeAfter({ scenario }: { scenario: InterventionScenario }) {
 }
 
 export function Recommendations({ recommendations, assessment, scenario, applied, onToggle }: RecommendationsProps) {
+  const { hazardLabel, characteristicDefinition, optionLabel } = useReferenceData();
   const unranked = assessment.hazards.filter((h) => h.status === "unavailable");
 
   return (

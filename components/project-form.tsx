@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { climateDataset, vulnerabilityRules } from "@/lib/data";
+import { useReferenceData } from "@/components/reference-data-provider";
 import { PROJECT_NAME_MAX_LENGTH } from "@/lib/schema";
 import { DESIGN_LIFESPANS, type CharacteristicId, type ValidationErrors } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,9 @@ const legendClass = "mb-1 text-[11px] font-bold uppercase tracking-wide text-mut
 const controlClass = "h-11 border-input aria-[invalid=true]:border-2 aria-[invalid=true]:bg-red-50/40";
 
 export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormProps) {
+  const {
+    data: { climate: climateDataset, vulnerability: vulnerabilityRules },
+  } = useReferenceData();
   const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => onChange({ ...draft, [key]: value });
   const errorEntries = Object.entries(errors).filter(([, m]) => Boolean(m)) as [string, string][];
 
