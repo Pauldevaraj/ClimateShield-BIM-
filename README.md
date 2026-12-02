@@ -11,7 +11,7 @@ Planners, architects and engineers (KKR, JKR and design teams) pick a location, 
 - compares the same building across the 2026 baseline and the 2030, 2050 and 2075 horizons;
 - ranks design interventions for technical review and shows an illustrative before/after with climate assumptions held constant.
 
-All data is synthetic and stored as local JSON. There is no backend, database, authentication or paid API.
+All data is synthetic and stored as local JSON. The MVP has no backend, database, authentication or paid API. The approved post-MVP backend ([`architecture.md` §16](./architecture.md#16-post-mvp-approval-and-rollout), [`tickets/`](./tickets/README.md)) is being added on `main`; live results still run entirely in the browser.
 
 ## Documents
 
@@ -29,6 +29,38 @@ npm run dev
 
 Open http://localhost:3000. The page loads a prefilled demonstration project; **Reset to demonstration project** restores it.
 
+### Environment variables
+
+The server reads its configuration from environment variables (`lib/server/config.ts`). Copy the example file once:
+
+```bash
+cp .env.example .env.local
+```
+
+`.env.local` is gitignored; never commit real values.
+
+| Variable | Required | Values | Purpose |
+| --- | --- | --- | --- |
+| `APP_ENV` | Yes | `development`, `preview`, `production`, `test` | Which deployment this is. Reported by the health endpoint. |
+| `VERCEL_GIT_COMMIT_SHA` | No | Set by Vercel | Commit reported by the health endpoint. |
+
+If a required variable is missing or invalid, `npm run dev` and `npm run start` stop immediately with a message naming the variable. `npm run build` needs no variables. Later tickets add the database connection (ticket 02) here.
+
+### Running the API locally
+
+API endpoints live under `app/api/v1/` and run on the server; the page itself stays statically prerendered. With `npm run dev` running:
+
+```bash
+curl http://localhost:3000/api/v1/health
+```
+
+```json
+{ "data": { "status": "ok", "appVersion": "0.1.0", "environment": "development", "commit": null,
+            "dataset": { "version": "0.1.0", "source": "bundled" }, "time": "…" } }
+```
+
+Every response uses the same envelope: `{ "data": … }` on success, `{ "error": { "code", "message", "fields?" } }` on failure. Errors never include stack traces. Unknown `/api/*` paths return a JSON 404.
+
 ## Scripts
 
 | Command | What it does |
@@ -39,20 +71,26 @@ Open http://localhost:3000. The page loads a prefilled demonstration project; **
 | `npm test` | Vitest unit tests (scoring, bands, missing data, aggregation, interventions) |
 | `npm run build` | Production build. Also validates the JSON datasets, so bad data fails the build |
 | `npm run check` | All of the above, in order. CI runs this on every push and pull request |
+| `npm run smoke:api` | After a build: checks the server refuses to start without `APP_ENV`, and that `GET /api/v1/health` returns 200. CI runs this after `check` |
 
 ## Project structure
 
 ```text
-app/          layout, page, theme (Tailwind v4)
+app/          layout, page, theme (Tailwind v4); api/v1/ route handlers (server only)
 components/   ClimateShieldApp (state owner), form, dashboard, chart, recommendations, assumptions
 lib/          types, risk engine, recommendations, data loading and validation, demo project
+lib/server/   server-only: typed config, API response envelope
+instrumentation.ts  validates configuration when the server starts
 data/         climate-scenarios.json, vulnerability-rules.json, intervention-rules.json (synthetic)
-tests/        unit tests
+tests/        unit tests; tests/api/ for the API
+scripts/      smoke-api.mjs (built-server smoke test)
 ```
 
 ## Deployment
 
-The app deploys to Vercel as a static Next.js site with no environment variables or secrets. Connect the GitHub repository in Vercel: pushes to `main` deploy to production, and every other branch or pull request gets a preview URL.
+The January 2027 demo is frozen on the `demo` branch and is the only branch Vercel builds for production ([`architecture.md` §16.2](./architecture.md#162-protecting-the-january-2027-demo)). `main` and pull requests get preview deployments.
+
+Preview deployments need `APP_ENV=preview` set in the Vercel project (Settings → Environment Variables, Preview). Without it the API refuses to start. Vercel Functions run in Singapore (`sin1`).
 
 ## Screen mockups
 

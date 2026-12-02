@@ -205,6 +205,9 @@ Planned modules. Paths are indicative and may change in implementation; the tick
 | Path | Layer | Responsibility | Ticket |
 | --- | --- | --- | --- |
 | `app/api/v1/health/route.ts` | API | Status, app version, live dataset version, database connectivity | #3, #4 |
+| `app/api/[...path]/route.ts` | API | JSON 404 envelope for unknown `/api/*` paths | #3 |
+| `lib/server/api-response.ts` | API | Shared `{ data }` / `{ error: { code, message, fields? } }` envelope; unexpected errors become a generic 500 | #3 |
+| `instrumentation.ts`, `lib/server/startup.ts` | Server | Validate configuration when the server starts; exit on error | #3 |
 | `app/api/v1/reference-data/route.ts` | API | Live (or requested) dataset version for the browser | #21 |
 | `app/api/v1/projects/route.ts`, `[id]/route.ts` | API | Create, read, update, delete projects; save runs the engine and stores the snapshot | #9 |
 | `middleware.ts`, `lib/server/rate-limit.ts` | API | Security headers, rate and size limits | #22 |
@@ -712,7 +715,7 @@ flowchart LR
 | `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
 | Vercel project | Connect the GitHub repository in Vercel (§12.1) |
 
-**Post-MVP backlog.** Not started. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
+**Post-MVP backlog.** In progress. Ticket 01 (#3, API scaffold) is done: `/api/v1/health`, the response envelope, typed configuration (`APP_ENV`) and a CI smoke test. The health endpoint reports the dataset version bundled with the app until datasets move into the database (#6). 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
 
 **Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 
