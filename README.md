@@ -76,6 +76,8 @@ curl http://localhost:3000/api/v1/health
             "database": { "status": "ok", "latencyMs": 42 }, "time": "…" } }
 ```
 
+`GET /api/v1/reference-data` returns the live dataset version (labels, options, rules, bands, climate values with nulls, provenance and assumptions) with its checksum as `ETag`; `?version=0.2.0` returns an older one. The page loads it on start and falls back to the copy bundled with the app if it fails.
+
 If the database does not answer within 10 seconds, health returns **503** with `"status": "degraded"` and `"database": { "status": "unreachable" }`.
 
 Every response uses the same envelope: `{ "data": … }` on success, `{ "error": { "code", "message", "fields?" } }` on failure. Errors never include stack traces. Unknown `/api/*` paths return a JSON 404.

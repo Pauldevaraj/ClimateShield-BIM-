@@ -13,8 +13,16 @@ import {
   YAxis,
 } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { climateDataset, hazardLabel } from "@/lib/data";
-import { HAZARD_IDS, HORIZONS, type Assessment, type HazardId, type Horizon } from "@/lib/types";
+import { useReferenceData } from "@/components/reference-data-provider";
+import {
+  HAZARD_IDS,
+  HORIZONS,
+  type Assessment,
+  type HazardId,
+  type Horizon,
+  type RiskBand,
+  type RiskBandDefinition,
+} from "@/lib/types";
 
 /** Colour + dash pattern per hazard, so lines are distinguishable without colour. */
 const SERIES: Record<HazardId, { color: string; dash: string; width: number }> = {
@@ -25,13 +33,19 @@ const SERIES: Record<HazardId, { color: string; dash: string; width: number }> =
   "strong-winds": { color: "#64748b", dash: "10 4 2 4", width: 2.5 },
 };
 
-/** Provisional risk bands shaded behind the lines. */
-const BANDS = [
-  { y1: 60, y2: 100, fill: "#fbefef", label: "Very High" },
-  { y1: 40, y2: 60, fill: "#fcf2ea", label: "High" },
-  { y1: 20, y2: 40, fill: "#faf6e8", label: "Moderate" },
-  { y1: 0, y2: 20, fill: "#eef3f8", label: "Low" },
-];
+const BAND_FILL: Record<RiskBand, string> = {
+  low: "#eef3f8",
+  moderate: "#faf6e8",
+  high: "#fcf2ea",
+  "very-high": "#fbefef",
+};
+
+/** Provisional risk bands (from the dataset) shaded behind the lines, highest first; adjacent shades meet. */
+function shadedBands(bands: readonly RiskBandDefinition[]) {
+  return bands
+    .map((b, i) => ({ y1: i === 0 ? b.min : bands[i - 1].max, y2: b.max, fill: BAND_FILL[b.band], label: b.label }))
+    .reverse();
+}
 
 interface ScenarioChartProps {
   byHorizon: Record<Horizon, Assessment>;
@@ -39,6 +53,11 @@ interface ScenarioChartProps {
 }
 
 export function ScenarioChart({ byHorizon, selectedHorizon }: ScenarioChartProps) {
+  const {
+    data: { climate: climateDataset },
+    hazardLabel,
+  } = useReferenceData();
+  const BANDS = shadedBands(climateDataset.riskBands.bands);
   const horizonLabel = (h: Horizon) => (h === "2026" ? "2026 (baseline)" : h);
 
   const rows = HORIZONS.map((h) => {

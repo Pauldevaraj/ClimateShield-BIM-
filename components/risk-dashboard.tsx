@@ -4,15 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, Info } from "lucide-react";
 import { RiskBadge } from "@/components/risk-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  bandLabel,
-  characteristicDefinition,
-  climateDataset,
-  hazardLabel,
-  optionLabel,
-  riskBand,
-  vulnerabilityRules,
-} from "@/lib/data";
+import { useReferenceData } from "@/components/reference-data-provider";
 import { designLifeEndYear } from "@/lib/risk-engine";
 import type { Assessment, AvailableHazardResult, HazardResult, RiskBand } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -32,6 +24,13 @@ const SCORE_TEXT: Record<RiskBand, string> = {
 };
 
 function Breakdown({ result, assessment }: { result: AvailableHazardResult; assessment: Assessment }) {
+  const {
+    data: { climate: climateDataset, vulnerability: vulnerabilityRules },
+    characteristicDefinition,
+    hazardLabel,
+    riskBand,
+    bandLabel,
+  } = useReferenceData();
   const location = climateDataset.locations.find((l) => l.id === assessment.input.location);
   const def = characteristicDefinition(result.characteristic);
   const option = def?.options.find((o) => o.id === result.characteristicOption);
@@ -105,6 +104,12 @@ function HazardRow({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const {
+    data: { vulnerability: vulnerabilityRules },
+    characteristicDefinition,
+    hazardLabel,
+    optionLabel,
+  } = useReferenceData();
   const label = hazardLabel(result.hazard);
   const panelId = `calc-${result.hazard}`;
 
@@ -174,6 +179,10 @@ function HazardRow({
 }
 
 export function RiskDashboard({ assessment }: { assessment: Assessment }) {
+  const {
+    data: { climate: climateDataset, vulnerability: vulnerabilityRules },
+    hazardLabel,
+  } = useReferenceData();
   const { input, overall, hazards } = assessment;
   const [expanded, setExpanded] = useState<string | null>(null);
   const location = climateDataset.locations.find((l) => l.id === input.location);

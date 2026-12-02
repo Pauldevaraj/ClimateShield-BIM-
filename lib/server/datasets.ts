@@ -474,6 +474,18 @@ export function listDatasetVersions(db: DatasetDb): Promise<DatasetVersionInfo[]
   return db.select(versionColumns).from(datasetVersions).orderBy(asc(datasetVersions.importedAt));
 }
 
+/** The live version's id, version and checksum, without loading its data (one small query). */
+export async function getLiveVersionInfo(db: DatasetDb): Promise<DatasetVersionInfo | null> {
+  const [live] = await db.select(versionColumns).from(datasetVersions).where(eq(datasetVersions.isLive, true));
+  return live ?? null;
+}
+
+/** A version by its version string, e.g. "0.2.0", without loading its data. */
+export async function findDatasetVersion(db: DatasetDb, version: string): Promise<DatasetVersionInfo | null> {
+  const [found] = await db.select(versionColumns).from(datasetVersions).where(eq(datasetVersions.version, version));
+  return found ?? null;
+}
+
 /** Reads one version back into the engine's types. Null if there is no such version. */
 export async function loadDatasetVersion(db: DatasetDb, id: string): Promise<LoadedDataset | null> {
   const [version] = await db.select().from(datasetVersions).where(eq(datasetVersions.id, id));

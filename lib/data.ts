@@ -16,8 +16,6 @@ import {
   RISK_BAND_IDS,
   type ClimateDataset,
   type InterventionRules,
-  type RiskBand,
-  type RiskBandDefinition,
   type VulnerabilityRules,
 } from "@/lib/types";
 
@@ -257,31 +255,3 @@ export function parseInterventionRules(
 export const climateDataset = parseClimateDataset(climateJson);
 export const vulnerabilityRules = parseVulnerabilityRules(vulnerabilityJson);
 export const interventionRules = parseInterventionRules(interventionJson, vulnerabilityRules);
-
-// ---------------------------------------------------------------------------
-// Label helpers for the UI
-// ---------------------------------------------------------------------------
-
-export function hazardLabel(id: string): string {
-  return climateDataset.hazards.find((h) => h.id === id)?.label ?? id;
-}
-
-/** The provisional score range and label of a band, from the dataset. */
-export function riskBand(band: RiskBand): RiskBandDefinition {
-  return climateDataset.riskBands.bands.find((b) => b.band === band)!;
-}
-
-export function bandLabel(band: RiskBand): string {
-  return riskBand(band).label;
-}
-
-export function characteristicDefinition(id: string) {
-  return vulnerabilityRules.characteristics.find((c) => c.id === id);
-}
-
-export function optionLabel(characteristicId: string, optionId: string): string {
-  return (
-    characteristicDefinition(characteristicId)?.options.find((o) => o.id === optionId)?.label ??
-    "Unavailable"
-  );
-}
