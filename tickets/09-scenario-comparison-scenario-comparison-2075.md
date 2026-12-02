@@ -3,25 +3,28 @@
 **GitHub issue:** [Pauldevaraj/ClimateShield-BIM-#11](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/11)  
 **Labels:** screen, frontend, backend, post-mvp
 
-> **Post-MVP.** The MVP brief (§2, §10) and architecture decision D1 rule out a backend, database and accounts. This ticket is part of the post-MVP evolution path ([architecture §15](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#15-evolution-path-post-mvp-requires-approval)) and needs approval before work starts. The January 2027 demo must keep working throughout.
+> **Post-MVP.** The MVP brief (§2, §10) and architecture decision D1 rule out a backend, database and accounts. This ticket is part of the post-MVP evolution path ([architecture §15](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#15-evolution-path-post-mvp-requires-approval)) and needs the approval recorded in #20 before work starts. The January 2027 demo must keep working throughout.
 
 ## Summary
-Drive the scenario comparison chart from an API endpoint that runs the engine across all time horizons.
+Keep the scenario chart live in the browser and store the scenario sweep with each saved project.
+
+**Calculation model (decided in #20):** live results are calculated in the browser by the shared engine in `lib/` (instant, works offline, D10 kept). The server runs the same engine only when a project is **saved**, and stores that result as the trusted snapshot. Nothing is written to the database while the user is just editing.
 
 ## Design
 - Mockups: [3 · Scenario comparison (2075)](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/scenario-2075.html)
 
 ## Frontend
-- `scenario-chart.tsx` reads its series from the API; horizon switching keeps working without a page reload.
-- Unavailable values are shown as gaps, never plotted as 0.
+- `scenario-chart.tsx` keeps using `assessAcrossHorizons` in the browser for live results, and the stored sweep for a saved project.
+- Unavailable values are shown as gaps with an 'unavailable' label, never plotted as 0.
 
 ## Backend
-- `POST /api/v1/assessments/scenarios`: runs `assessAcrossHorizons` for 2026, 2030, 2050, 2075 and returns per-hazard results per horizon plus the design-life end year (`designLifeEndYear`).
+- On save, the server stores the sweep for 2026, 2030, 2050, 2075 and the design-life end year (`designLifeEndYear`).
 
 ## Acceptance criteria
-- [ ] Chart matches the mockup for the demo project at 2075.
-- [ ] Results per horizon equal the in-browser `assessAcrossHorizons` output (parity test).
-- [ ] A missing value appears as a gap with an 'unavailable' label.
+- [ ] The chart matches the mockup for the demo project at 2075.
+- [ ] The stored sweep equals the browser sweep for the same input and dataset version (parity test in #8).
+- [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
+- [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
 
 ## Depends on
 #9

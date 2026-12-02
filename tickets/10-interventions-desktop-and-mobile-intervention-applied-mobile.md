@@ -3,26 +3,29 @@
 **GitHub issue:** [Pauldevaraj/ClimateShield-BIM-#12](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/12)  
 **Labels:** screen, frontend, backend, post-mvp
 
-> **Post-MVP.** The MVP brief (§2, §10) and architecture decision D1 rule out a backend, database and accounts. This ticket is part of the post-MVP evolution path ([architecture §15](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#15-evolution-path-post-mvp-requires-approval)) and needs approval before work starts. The January 2027 demo must keep working throughout.
+> **Post-MVP.** The MVP brief (§2, §10) and architecture decision D1 rule out a backend, database and accounts. This ticket is part of the post-MVP evolution path ([architecture §15](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#15-evolution-path-post-mvp-requires-approval)) and needs the approval recorded in #20 before work starts. The January 2027 demo must keep working throughout.
 
 ## Summary
-Serve recommendations and the before/after comparison from the API.
+Keep interventions live in the browser and save the applied interventions and before/after comparison with the project.
+
+**Calculation model (decided in #20):** live results are calculated in the browser by the shared engine in `lib/` (instant, works offline, D10 kept). The server runs the same engine only when a project is **saved**, and stores that result as the trusted snapshot. Nothing is written to the database while the user is just editing.
 
 ## Design
 - Mockups: [4 · Intervention applied](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/intervention-applied.html), [8 · Mobile interventions](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/mobile-interventions.html)
 
 ## Frontend
-- `recommendations.tsx` reads recommendations and the before/after comparison from the API.
-- Applying or removing an intervention updates both scores without reloading the page; mobile layout matches mockup 8.
+- `recommendations.tsx` keeps calculating live; applying or removing an intervention updates both scores instantly.
+- A saved project restores its applied interventions; the mobile layout matches mockup 8.
 
 ## Backend
-- `POST /api/v1/assessments/interventions`: runs `buildRecommendations`, `applyInterventions` and `compareInterventions`.
-- Only building characteristics change between before and after; climate assumptions are identical (test enforces this, architecture §9).
+- On save, the server runs `buildRecommendations` and `compareInterventions` and stores the result.
+- Only building characteristics change between before and after; a server-side test asserts climate values are identical (architecture §9).
 
 ## Acceptance criteria
 - [ ] Before/after values for the demo project match the mockups on desktop and mobile.
-- [ ] A test proves the 'after' run uses the same dataset version and climate values as 'before'.
 - [ ] Interventions are shown as an assumed category change, not a claimed % reduction (D8).
+- [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
+- [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
 
 ## Depends on
 #9

@@ -1,0 +1,39 @@
+# Ticket 07: [Screen] Results and saving — desktop and mobile (Demo loaded, Mobile results)
+
+**GitHub issue:** [Pauldevaraj/ClimateShield-BIM-#9](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/9)  
+**Labels:** screen, frontend, backend, design, post-mvp
+
+> **Post-MVP.** The MVP brief (§2, §10) and architecture decision D1 rule out a backend, database and accounts. This ticket is part of the post-MVP evolution path ([architecture §15](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#15-evolution-path-post-mvp-requires-approval)) and needs the approval recorded in #20 before work starts. The January 2027 demo must keep working throughout.
+
+## Summary
+Keep live results in the browser, load reference data from the API, and let users save and reopen a project.
+
+**Calculation model (decided in #20):** live results are calculated in the browser by the shared engine in `lib/` (instant, works offline, D10 kept). The server runs the same engine only when a project is **saved**, and stores that result as the trusted snapshot. Nothing is written to the database while the user is just editing.
+
+## Design
+- Mockups: [1 · Demo loaded](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/demo-loaded.html), [7 · Mobile results](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/mobile-results.html)
+- Design the new states in the same style before building them: saving, saved (with link), save failed, offline ('results still work; saving is unavailable'), and 'assessed with an older dataset version'.
+
+## Frontend
+- Live recalculation stays in the browser with the shared engine (D10 kept); results never wait for the network.
+- Reference data (options, labels, dataset) comes from #21; if it cannot load, the app falls back to the dataset bundled at build time, so the demo works offline.
+- **Save** button: saves the current input **and applied interventions** (`appliedHazards`), then shows a shareable project link.
+- Opening a saved project shows its stored snapshot. If it was assessed with an older dataset version, say so and offer to recalculate with the live version.
+- Reset still returns to the demo project and clears applied interventions.
+- Mobile: keep the summary card, **Edit inputs** button and sticky Scores / Scenarios / Actions bar.
+
+## Backend
+- `POST /api/v1/projects` and `GET/PUT/DELETE /api/v1/projects/:id` (UUID ids; protections from #22).
+- On save the server validates (#7), runs the engine with the live dataset version and stores the input and result snapshot (assessment, scenario sweep, intervention comparison) in one transaction.
+- Response includes dataset version and disclaimer.
+
+## Acceptance criteria
+- [ ] The screen matches the mockup for the demo project on desktop and at 390 px.
+- [ ] Editing the form makes no network request; results update instantly.
+- [ ] A saved project reopens with identical results and the same applied interventions.
+- [ ] The synthetic-data notice is always visible.
+- [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
+- [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
+
+## Depends on
+#5, #6, #7, #21, #22
