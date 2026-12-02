@@ -178,6 +178,8 @@ classDiagram
     rule: InterventionRule
     currentOption, proposedOption
     canImprove: boolean
+    vulnerabilityBefore, vulnerabilityAfter
+    blockedReason
   }
   Assessment --> ProjectInput
   Assessment --> "5" AvailableHazardResult : or
@@ -363,8 +365,11 @@ sequenceDiagram
 
 Rules:
 
-1. **Ranking.** Recommendations are built only for scored hazards and sorted by score, highest first, with ties broken by hazard order. A hazard whose characteristic is already at the best category is shown with `canImprove: false` ("already at the highest documented category") and isn't hidden.
-2. **One explicit step.** Each intervention moves its characteristic one documented category, using the `upgrade` table in JSON. Selecting the same intervention twice applies it once.
+1. **Ranking.** Recommendations are built only for scored hazards and sorted by score, highest first, with ties broken by hazard order. An intervention is offered (`canImprove: true`) only when it actually lowers vulnerability. Otherwise it is listed, not hidden, with the checkbox disabled and a plain-English `blockedReason`:
+   - `best-category`: the characteristic is already at its best documented category.
+   - `criticality-cap`: the category would improve, but the building-type criticality adjustment keeps vulnerability at the cap of 5. Example: a healthcare facility with the floor below the flood level is 5 + 1 → 5; one step up is 4 + 1 → 5, so nothing changes.
+   - `unavailable`: vulnerability could not be derived.
+2. **One explicit step.** Each intervention moves its characteristic one documented category, using the `upgrade` table in JSON. Selecting the same intervention twice applies it once. `compareInterventions` ignores any selection that would not lower vulnerability (for example, one left ticked after the inputs changed), so the before/after never shows a change that does nothing.
 3. **Climate held constant.** The "after" assessment uses the same location and horizon, so severity and exposure are identical by construction. A unit test asserts this.
 4. **Language.** The UI shows the assumed category change and the **residual** score and band. It does not say "risk reduced by X%", prescribe dimensions or specifications, or present the change as verified. Each rule's `assumption` text is displayed with it.
 
