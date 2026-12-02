@@ -9,12 +9,9 @@
  * result, never a zero score.
  */
 import {
-  BUILDING_TYPES,
   CHARACTERISTIC_IDS,
-  DESIGN_LIFESPANS,
   HAZARD_IDS,
   HORIZONS,
-  LOCATION_IDS,
   type Assessment,
   type BuildingCharacteristics,
   type BuildingType,
@@ -27,8 +24,6 @@ import {
   type ProjectInput,
   type RiskBand,
   type RiskBandDefinition,
-  type ValidationErrors,
-  type ValidationResult,
   type VulnerabilityRules,
 } from "@/lib/types";
 
@@ -173,60 +168,4 @@ export function assessAcrossHorizons(
 /** Final year covered by the design life, measured from the 2026 baseline. */
 export function designLifeEndYear(lifespan: number, baselineYear = 2026): number {
   return baselineYear + lifespan;
-}
-
-// ---------------------------------------------------------------------------
-// Input validation
-// ---------------------------------------------------------------------------
-
-function isOneOf<T extends string | number>(list: readonly T[], value: unknown): value is T {
-  return list.includes(value as T);
-}
-
-/** Validates untrusted form input. Never throws. */
-export function validateProjectInput(
-  raw: unknown,
-  rules: VulnerabilityRules,
-): ValidationResult {
-  const errors: ValidationErrors = {};
-  const r = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
-
-  const projectName = typeof r.projectName === "string" ? r.projectName.trim() : "";
-  if (projectName.length === 0) errors.projectName = "Enter a project name.";
-  else if (projectName.length > 100) errors.projectName = "Use 100 characters or fewer.";
-
-  if (!isOneOf(LOCATION_IDS, r.location)) errors.location = "Select a project location.";
-  if (!isOneOf(BUILDING_TYPES, r.buildingType)) errors.buildingType = "Select a building type.";
-
-  const lifespan = typeof r.designLifespan === "string" ? Number(r.designLifespan) : r.designLifespan;
-  if (!isOneOf(DESIGN_LIFESPANS, lifespan)) errors.designLifespan = "Select a design lifespan.";
-
-  if (!isOneOf(HORIZONS, r.horizon)) errors.horizon = "Select an assessment horizon.";
-
-  const chars = (typeof r.characteristics === "object" && r.characteristics !== null
-    ? r.characteristics
-    : {}) as Record<string, unknown>;
-  for (const id of CHARACTERISTIC_IDS) {
-    const def = rules.characteristics.find((c) => c.id === id);
-    const value = chars[id];
-    if (!def || typeof value !== "string" || !def.options.some((o) => o.id === value)) {
-      errors[id] = `Select a value for ${def?.label.toLowerCase() ?? id}.`;
-    }
-  }
-
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-
-  return {
-    ok: true,
-    value: {
-      projectName,
-      location: r.location as ProjectInput["location"],
-      buildingType: r.buildingType as ProjectInput["buildingType"],
-      designLifespan: lifespan as ProjectInput["designLifespan"],
-      horizon: r.horizon as ProjectInput["horizon"],
-      characteristics: Object.fromEntries(
-        CHARACTERISTIC_IDS.map((id) => [id, chars[id] as string]),
-      ) as BuildingCharacteristics,
-    },
-  };
 }

@@ -186,7 +186,7 @@ Rules carried over: dependencies still point downwards, the domain layer never i
 | `components/risk-badge.tsx` | UI | Band indicator using **text label + 1–4 level marker + colour** (never colour alone). |
 | `components/ui/*` | UI | shadcn/ui primitives (button, card, input, label, badge, native select). |
 | `lib/types.ts` | Shared | Const-tuple enumerations and all domain types. Single source of the vocabulary. |
-| `lib/risk-engine.ts` | Domain | Input validation, score formula, banding, vulnerability derivation, per-hazard and project assessment, horizon sweep. |
+| `lib/risk-engine.ts` | Domain | Score formula, banding, vulnerability derivation, per-hazard and project assessment, horizon sweep. (Input validation moved to `lib/schema.ts` in ticket 05.) |
 | `lib/recommendations.ts` | Domain | Rank recommendations, apply interventions via lookup, produce before/after comparison. |
 | `lib/data.ts` | Data access | Imports the three JSON files, validates their shape, exports typed objects and label helpers. |
 | `lib/demo-project.ts` | Data access | Fictional prefilled demonstration project; restored by Reset. |
@@ -215,7 +215,7 @@ Planned modules. Paths are indicative and may change in implementation; the tick
 | `lib/server/db.ts`, `lib/server/repositories/*` | Server data access | Database client; read/write dataset versions, projects, assessments | #4, #5, #6 |
 | `lib/server/schema.ts`, `db/migrations/*`, `scripts/db-migrate.ts` | Data | Drizzle schema, generated expand/contract migrations, migration runner | #5 |
 | `scripts/db-import.ts`, `scripts/db-promote.ts` | Data | Validate and import datasets; mark one version live | #6 |
-| `lib/schema.ts` | Domain | Shared input validation (replaces `validateProjectInput` internals; same error shape) | #7 |
+| `lib/schema.ts` | Domain | Shared input validation (Zod): `validateProjectInput`, same error shape and messages; `lib/server/project-input.ts` uses it for the API | #7 (done) |
 | `lib/reference-data.ts` | Browser data access | Load reference data; fall back to the bundled snapshot | #21 |
 | `tests/api/*` | Test | Integration, contract and parity tests | #8 |
 
@@ -605,9 +605,9 @@ Applied interventions stay on when other inputs change, and the comparison is re
 
 ### 8.3 Validation boundary
 
-`validateProjectInput(raw: unknown)` is the **only** way from untrusted UI state into the domain. It never throws, returns a per-field error map, coerces design lifespan from string to number, trims and length-limits the project name, and checks every enum and characteristic option against the loaded rules. Inside the boundary, functions accept only `ProjectInput` and can rely on its types. `calculateScore` and `scoreToBand` still throw `RangeError` on impossible values as a last check.
+`validateProjectInput(raw: unknown, rules)` is the **only** way from untrusted UI state into the domain. It never throws, returns a per-field error map, coerces design lifespan from string to number, trims and length-limits the project name, and checks every enum and characteristic option against the loaded rules. Inside the boundary, functions accept only `ProjectInput` and can rely on its types. `calculateScore` and `scoreToBand` still throw `RangeError` on impossible values as a last check.
 
-**Post-MVP:** the same rules move into a shared schema (`lib/schema.ts`, #7) used by the form and by every API endpoint, so the server cannot accept what the form rejects. Characteristic options are checked against the live dataset version. The API answers invalid input with `422` and the same per-field error map.
+**Post-MVP (implemented, ticket 05):** the rules are a shared Zod schema in [`lib/schema.ts`](./lib/schema.ts) (`zod/mini`, about 7 kB in the page). The form calls `validateProjectInput(raw, rules)`: same result shape, same messages, now defined once in `VALIDATION_MESSAGES`. Every API endpoint that accepts project input calls `readProjectInput` ([`lib/server/project-input.ts`](./lib/server/project-input.ts)), which checks characteristic options against the **live dataset version** and answers invalid input with `422 { error: { code: "validation_failed", message, fields } }`, before anything is written; a body that is not JSON gets `400`, and no live version gets `503`. A test fails if a `POST`, `PUT` or `PATCH` route skips it. The same table of cases runs through the form path and the API path, so the two cannot disagree. In the browser the rules are still the bundled dataset until the reference-data API (#21) supplies the live one.
 
 ### 8.4 Save and load path (post-MVP)
 
@@ -716,7 +716,7 @@ Rules:
 
 | Level | Tool | What is covered |
 | --- | --- | --- |
-| Unit (domain) | Vitest (`tests/risk-engine.test.ts`) | Formula; band boundaries (20/21, 40/41, 60/61) and out-of-range rejection; vulnerability derivation and clamping; one-characteristic-per-hazard; determinism; characteristic changes affect only the mapped hazard; horizon changes affect only severity; missing data → unavailable (never 0); max-not-average aggregation; tie-break; partial flag; input validation. |
+| Unit (domain) | Vitest (`tests/risk-engine.test.ts`) | Formula; band boundaries (20/21, 40/41, 60/61) and out-of-range rejection; vulnerability derivation and clamping; one-characteristic-per-hazard; determinism; characteristic changes affect only the mapped hazard; horizon changes affect only severity; missing data → unavailable (never 0); max-not-average aggregation; tie-break; partial flag. Input validation: `tests/schema.test.ts` (form) and `tests/api/project-input.test.ts` (API), over one shared table of cases. |
 | Unit (data) | Vitest | Loader accepts `null` and rejects out-of-range values; rejects double-counting rule sets. |
 | Unit (interventions) | Vitest (`tests/recommendations.test.ts`) | Ranking; lookup-only change; idempotent apply; no mutation; residual risk drops only for the applied hazard; severity and exposure unchanged; overall recomputed; empty selection → identical before/after. |
 | Static | `tsc --noEmit` (strict), ESLint (`next/core-web-vitals`, TypeScript) | Types and lint. |
@@ -824,7 +824,7 @@ flowchart LR
 | `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
 | Vercel project | Connect the GitHub repository in Vercel (§12.1) |
 
-**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill), ticket 03 (#5: schema and migrations, migrated on `development`) and ticket 04 (#6: dataset import, versions and promotion; `0.2.0` live on `development`). The health endpoint still reports the bundled dataset version; saves (#9) and the reference-data API (#21) are the first readers of the live version. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
+**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill), ticket 03 (#5: schema and migrations, migrated on `development`) ticket 04 (#6: dataset import, versions and promotion; `0.2.0` live on `development`) and ticket 05 (#7: shared Zod input schema for the form and the API, 422 per-field errors). The health endpoint still reports the bundled dataset version; saves (#9) and the reference-data API (#21) are the first readers of the live version. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
 
 **Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 
@@ -835,7 +835,7 @@ flowchart LR
 | # | Decision | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
 | D1 | Client-side computation in one static page | API routes, server actions | The brief forbids a backend. Pure functions are instant and work offline during a demo. **Post-MVP: superseded by D12** (live computation stays client-side; an API is added for saving). |
-| D2 | JSON validated at module load, failing the build | Zod schemas; no validation | Keeps dependencies to zero while catching bad data before deployment. Zod could replace the hand-written checks later without changing the API. **Post-MVP: amended by D13** (same checks gate the database import; input validation moves to a shared Zod schema, #7). |
+| D2 | JSON validated at module load, failing the build | Zod schemas; no validation | Keeps dependencies to zero while catching bad data before deployment. Zod could replace the hand-written checks later without changing the API. **Post-MVP: amended by D13** (same checks gate the database import; input validation is a shared Zod schema, `lib/schema.ts`, #7). |
 | D3 | Engine takes data as arguments | Engine imports data directly | Purity, testability with fixtures, and an easy swap to validated real data later. |
 | D4 | One characteristic per hazard, enforced in data validation | Weighted multi-characteristic vulnerability | Directly meets "avoid counting the same characteristic twice". Easiest to explain. |
 | D5 | Building-type criticality as +0/+1 inside vulnerability, clamped | Separate multiplier; ignore building type | Keeps the brief's three-factor formula intact while letting building type matter. Rationale is stored in data. |
