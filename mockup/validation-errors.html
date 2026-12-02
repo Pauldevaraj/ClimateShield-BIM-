@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimateShield BIM — validation errors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F5F8;font-family:Inter,system-ui,sans-serif;color:#0F2340;font-size:14px;line-height:1.45}
+a{color:#0F766E}a:hover{color:#0B5550}
+.wrap{max-width:1360px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.hdr{background:#12305A;color:#fff}
+.hdr-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px}
+.brand small{display:block;font-weight:400;font-size:12px;color:#C9D6E8}
+.tag{font-size:12px;color:#DCE6F2;border:1px solid #4A6690;border-radius:999px;padding:4px 10px}
+.notice{background:#FFF4E0;border-bottom:1px solid #E5BE7E;color:#5C3300}
+.notice-in{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:13px;font-weight:600}
+.main{padding:24px 0 48px}
+.cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.c-form{flex:1 1 340px;max-width:400px;min-width:0}
+.c-res{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.card{background:#fff;border:1px solid #D7DDE5;border-radius:10px;padding:20px 22px;box-sizing:border-box}
+.h2{margin:0;font-size:16px;font-weight:700}
+.sub{margin:4px 0 0;font-size:13px;color:#4A5565}
+.sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#4A5565;margin:22px 0 10px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label,.flabel{font-size:13px;font-weight:600}
+.help{font-size:12px;color:#4A5565}
+.ctl{height:44px;border:1px solid #9AA6B5;border-radius:8px;padding:0 12px;font:inherit;color:#0F2340;background:#fff;width:100%;box-sizing:border-box}
+.ctl.err{border:2px solid #A61B1B;background:#FFFAFA}
+.errmsg{display:flex;align-items:center;gap:6px;font-size:12px;color:#A61B1B;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #9AA6B5;border-radius:8px;overflow:hidden}
+.seg label{height:42px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;border-left:1px solid #9AA6B5;cursor:pointer;background:#fff}
+.seg label:first-child{border-left:0}
+.seg label.on{background:#12305A;color:#fff}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.btn-ghost{background:#fff;border:1px solid #9AA6B5;color:#12305A}
+.summary{border:2px solid #A61B1B;background:#FFF5F5;border-radius:8px;padding:12px 14px;margin-top:16px}
+.summary h3{margin:0;font-size:14px;color:#7F1D1D;display:flex;gap:8px;align-items:center}
+.summary ul{margin:8px 0 0;padding-left:20px;font-size:13px}
+.summary a{color:#7F1D1D;font-weight:600}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:56px 24px;border:2px dashed #C3CBD6;border-radius:10px;background:#FAFBFC}
+.ghostrow{display:grid;grid-template-columns:1.2fr 1.5fr 1fr 64px 112px;gap:16px;align-items:center;padding:14px 0;border-top:1px solid #EEF1F5}
+.ghostrow span{display:block;height:10px;border-radius:5px;background:#E6EAF0}
+ul.as{margin:8px 0 0;padding-left:18px;font-size:13px;color:#334155}
+ul.as li{margin-bottom:6px}
+@media (max-width:700px){.wrap{padding:0 16px}.c-form{max-width:none}}
+</style>
+</head>
+<body>
+<div style="min-height:100%">
+  <header class="hdr">
+    <div class="wrap hdr-in">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"></path><path d="M8.5 13.5c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0"></path></svg>
+        <div>ClimateShield BIM<small>Early climate-risk screening for federal building projects</small></div>
+      </div>
+      <span class="tag">Proof of concept · Synthetic data</span>
+    </div>
+  </header>
+  <div class="notice" role="note">
+    <div class="wrap notice-in">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg>
+      Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.
+    </div>
+  </div>
+
+  <main class="wrap main">
+    <div class="cols">
+      <section class="c-form card" aria-labelledby="f-title">
+        <h2 class="h2" id="f-title">Project inputs</h2>
+        <p class="sub">Results update as you edit.</p>
+
+        <div class="summary" role="alert" aria-labelledby="es-t">
+          <h3 id="es-t"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16.5v.01"></path></svg>2 fields need attention</h3>
+          <ul><li><a href="#pn">Enter a project name.</a></li><li><a href="#c4">Select a value for thermal envelope.</a></li></ul>
+        </div>
+
+        <div class="sec">Project</div>
+        <div class="field"><label for="pn">Project name</label>
+          <input id="pn" class="ctl err" value="" aria-invalid="true" aria-describedby="pn-e">
+          <span class="errmsg" id="pn-e"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6"></path><path d="M12 16.5v.01"></path></svg>Enter a project name.</span></div>
+        <div class="field"><label for="loc">Location</label><select id="loc" class="ctl"><option selected>Shah Alam, Selangor</option></select></div>
+        <div class="field"><label for="bt">Building type</label><select id="bt" class="ctl"><option selected>Healthcare facility</option></select></div>
+        <div class="field"><label for="dl">Design lifespan</label><select id="dl" class="ctl"><option selected>50 years (to 2076)</option></select></div>
+        <div class="field"><span class="flabel" id="hz-l">Assessment horizon</span>
+          <div class="seg" role="radiogroup" aria-labelledby="hz-l">
+            <label><input type="radio" name="h">2026</label><label><input type="radio" name="h">2030</label><label class="on"><input type="radio" name="h" checked>2050</label><label><input type="radio" name="h">2075</label>
+          </div></div>
+        <div class="sec">BIM-related building characteristics</div>
+        <div class="field"><label for="c1">Floor elevation relative to assumed flood level</label><select id="c1" class="ctl"><option selected>At assumed flood level</option></select></div>
+        <div class="field"><label for="c2">Drainage adequacy</label><select id="c2" class="ctl"><option selected>Typical</option></select></div>
+        <div class="field"><label for="c3">Roof and wind resistance</label><select id="c3" class="ctl"><option selected>Typical resistance</option></select></div>
+        <div class="field"><label for="c4">Thermal envelope</label>
+          <select id="c4" class="ctl err" aria-invalid="true" aria-describedby="c4-e"><option selected>Select…</option><option>Poor performance</option><option>Below typical performance</option><option>Typical performance</option><option>Enhanced performance</option><option>High performance</option></select>
+          <span class="errmsg" id="c4-e"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6"></path><path d="M12 16.5v.01"></path></svg>Select a value for thermal envelope.</span></div>
+        <div class="field"><label for="c5">Moisture resistance</label><select id="c5" class="ctl"><option selected>Typical resistance</option></select></div>
+        <button type="button" class="btn btn-ghost" style="width:100%;margin-top:6px">Reset to demonstration project</button>
+      </section>
+
+      <div class="c-res">
+        <section class="card" aria-labelledby="pend-t">
+          <div class="empty" role="status">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#4A5565" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8"></path><path d="M8 12h8"></path><path d="M8 16h5"></path></svg>
+            <h2 class="h2" id="pend-t" style="font-size:18px">Complete the form to see results</h2>
+            <p class="sub" style="max-width:460px">Scores are hidden while any input is missing or invalid. Previous results are not kept on screen, and missing inputs are never treated as zero risk.</p>
+            <a class="btn btn-ghost" href="#pn">Go to first issue</a>
+          </div>
+          <div aria-hidden="true" style="margin-top:20px;opacity:.7">
+            <div class="ghostrow"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="ghostrow"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="ghostrow"><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="as-t">
+          <h2 class="h2" id="as-t">Data and assumptions</h2>
+          <ul class="as">
+            <li>All severity and exposure values are deterministic synthetic values invented for demonstration. They are not measured, modelled or official Malaysian climate data.</li>
+            <li>Risk bands and the max-score aggregation are provisional defaults requiring stakeholder review.</li>
+            <li>Potential future validation sources (not sources of these values): MetMalaysia, JPS/DID, NAHRIM, JKR.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<a href="./" style="position:fixed;right:16px;bottom:16px;z-index:50;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:#12305A;color:#fff;font:600 13px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(15,35,64,.25)">&larr; All screens</a>
+</body>
+</html>

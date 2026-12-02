@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimateShield BIM — mobile results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0F2340}
+a{color:#0F766E}a:hover{color:#0B5550}
+.card{background:#fff;border:1px solid #D7DDE5;border-radius:10px;padding:16px;box-sizing:border-box}
+.h2{margin:0;font-size:16px;font-weight:700}
+.help{font-size:12px;color:#4A5565}
+.badge{display:inline-flex;align-items:center;gap:7px;border:1.5px solid currentColor;border-radius:999px;padding:3px 9px 3px 7px;font-size:12px;font-weight:700;white-space:nowrap;background:#fff}
+.bars{display:inline-flex;gap:2px;align-items:flex-end}
+.bars i{display:block;width:4px;border-radius:1px;background:currentColor;opacity:.22}
+.bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:9px}.bars i:nth-child(3){height:12px}.bars i:nth-child(4){height:15px}
+.bars i.on{opacity:1}
+.b-low{color:#2C5F86}.b-mod{color:#7A5A00}.b-high{color:#A8420C}.b-vh{color:#9B1C1C}
+.hzcard{border-top:1px solid #E6EAF0;padding:14px 0;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.meter{height:8px;background:#E6EAF0;border-radius:4px;overflow:hidden}
+.meter span{display:block;height:100%}
+.calc{font-size:13px;font-variant-numeric:tabular-nums;color:#23395B}
+.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.chip{font-size:12px;background:#EEF2F7;border-radius:6px;padding:4px 8px;color:#23395B}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:8px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.btn-ghost{background:#fff;border:1px solid #9AA6B5;color:#12305A}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tabs a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;color:#12305A;background:#fff;border:1px solid #D7DDE5}
+.tabs a.on{background:#12305A;color:#fff;border-color:#12305A}
+</style>
+<style>body{background:#DDE2E8;display:flex;justify-content:center;padding:24px 0}</style>
+</head>
+<body>
+<div style="width:390px;height:1560px;box-sizing:border-box;background:#F3F5F8;display:flex;flex-direction:column;font-size:14px;line-height:1.45;overflow:hidden">
+  <header style="background:#12305A;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"></path><path d="M8.5 13.5c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0"></path></svg>
+    <div style="font-weight:700;font-size:16px">ClimateShield BIM<div style="font-weight:400;font-size:11px;color:#C9D6E8">Climate-risk screening · proof of concept</div></div>
+  </header>
+  <div role="note" style="background:#FFF4E0;border-bottom:1px solid #E5BE7E;color:#5C3300;padding:10px 16px;font-size:12px;font-weight:600;display:flex;gap:8px">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M12 3l9.5 17h-19L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg>
+    <span>Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.</span>
+  </div>
+
+  <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
+    <section class="card" aria-labelledby="pi-t">
+      <div class="row"><h2 class="h2" id="pi-t">Project inputs</h2><button type="button" class="btn btn-ghost" style="min-height:40px;padding:0 12px;font-size:13px" aria-expanded="false">Edit inputs</button></div>
+      <div style="font-size:13px;font-weight:600;margin-top:8px">Demonstration: District Health Clinic</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><span class="chip">Shah Alam</span><span class="chip">Healthcare facility</span><span class="chip">50 yrs</span><span class="chip">2050</span></div>
+      <div class="help" style="margin-top:8px">5 building characteristics set · tap Edit to change</div>
+    </section>
+
+    <nav class="tabs" aria-label="Results sections"><a class="on" href="#">Scores</a><a href="#">Scenarios</a><a href="mobile-interventions.html">Actions</a></nav>
+
+    <section class="card" aria-labelledby="ov-t" style="border-color:#E2C9C9">
+      <div class="help" id="ov-t" style="font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:11px">Overall screening priority</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+        <span style="font-size:44px;font-weight:700;line-height:1;color:#9B1C1C">64</span>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High</span>
+          <span style="font-weight:700;font-size:14px">Flooding</span>
+        </div>
+      </div>
+      <div class="help" style="margin-top:10px">Highest individual hazard score — never an average.</div>
+    </section>
+
+    <section class="card" aria-labelledby="hz-t">
+      <h2 class="h2" id="hz-t">Hazard scores</h2>
+      <div class="help" style="margin:4px 0 6px">Severity × Exposure × Vulnerability ÷ 125 × 100</div>
+
+      <div class="hzcard" style="background:#FBF3F3;margin:0 -16px;padding:14px 16px">
+        <div class="row"><strong>Flooding</strong><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High</span></div>
+        <div class="row"><span class="calc">S 4 × E 4 × V 5 = 80</span><span class="num">64</span></div>
+        <div class="meter" aria-hidden="true"><span style="width:64%;background:#9B1C1C"></span></div>
+        <div class="help">Floor elevation: At assumed flood level · <a href="#" style="font-weight:600">Show calculation</a></div>
+      </div>
+      <div class="hzcard">
+        <div class="row"><strong>Extreme rainfall</strong><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High</span></div>
+        <div class="row"><span class="calc">S 4 × E 4 × V 4 = 64</span><span class="num">51</span></div>
+        <div class="meter" aria-hidden="true"><span style="width:51%;background:#C25515"></span></div>
+        <div class="help">Drainage: Typical</div>
+      </div>
+      <div class="hzcard">
+        <div class="row"><strong>Extreme heat</strong><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High</span></div>
+        <div class="row"><span class="calc">S 4 × E 3 × V 5 = 60</span><span class="num">48</span></div>
+        <div class="meter" aria-hidden="true"><span style="width:48%;background:#C25515"></span></div>
+        <div class="help">Thermal envelope: Below typical</div>
+      </div>
+      <div class="hzcard">
+        <div class="row"><strong>Humidity</strong><span class="badge b-mod"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></span>Moderate</span></div>
+        <div class="row"><span class="calc">S 4 × E 3 × V 4 = 48</span><span class="num">38</span></div>
+        <div class="meter" aria-hidden="true"><span style="width:38%;background:#A07A12"></span></div>
+        <div class="help">Moisture resistance: Typical</div>
+      </div>
+      <div class="hzcard">
+        <div class="row"><strong>Strong winds</strong><span class="badge b-low"><span class="bars" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>Low</span></div>
+        <div class="row"><span class="calc">S 2 × E 2 × V 4 = 16</span><span class="num">13</span></div>
+        <div class="meter" aria-hidden="true"><span style="width:13%;background:#2C5F86"></span></div>
+        <div class="help">Roof &amp; wind: Typical</div>
+      </div>
+      <div class="help" style="border-top:1px solid #E6EAF0;padding-top:12px">Bands (provisional): Low 0–20 · Moderate 21–40 · High 41–60 · Very High 61–100. Illustrative indices, not probabilities.</div>
+    </section>
+
+    <button type="button" class="btn btn-ghost" style="width:100%">Reset to demonstration project</button>
+    <a href="#" class="help" style="text-align:center;font-weight:600;color:#0B5550">Data and assumptions</a>
+  </div>
+</div>
+<a href="./" style="position:fixed;right:16px;bottom:16px;z-index:50;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:#12305A;color:#fff;font:600 13px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(15,35,64,.25)">&larr; All screens</a>
+</body>
+</html>
