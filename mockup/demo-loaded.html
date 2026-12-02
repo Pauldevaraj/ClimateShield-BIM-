@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimateShield BIM — demo loaded</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F5F8;font-family:Inter,system-ui,sans-serif;color:#0F2340;font-size:14px;line-height:1.45}
+a{color:#0F766E}a:hover{color:#0B5550}
+.wrap{max-width:1360px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.hdr{background:#12305A;color:#fff}
+.hdr-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px}
+.brand small{display:block;font-weight:400;font-size:12px;color:#C9D6E8}
+.tag{font-size:12px;color:#DCE6F2;border:1px solid #4A6690;border-radius:999px;padding:4px 10px}
+.notice{background:#FFF4E0;border-bottom:1px solid #E5BE7E;color:#5C3300}
+.notice-in{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:13px;font-weight:600}
+.main{padding:24px 0 48px}
+.cols{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.c-form{flex:1 1 340px;max-width:400px;min-width:0}
+.c-res{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:20px}
+.card{background:#fff;border:1px solid #D7DDE5;border-radius:10px;padding:20px 22px;box-sizing:border-box}
+.h2{margin:0;font-size:16px;font-weight:700}
+.sub{margin:4px 0 0;font-size:13px;color:#4A5565}
+.sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#4A5565;margin:22px 0 10px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label,.flabel{font-size:13px;font-weight:600}
+.help{font-size:12px;color:#4A5565}
+.ctl{height:44px;border:1px solid #9AA6B5;border-radius:8px;padding:0 12px;font:inherit;color:#0F2340;background:#fff;width:100%;box-sizing:border-box}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #9AA6B5;border-radius:8px;overflow:hidden}
+.seg label{height:42px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;border-left:1px solid #9AA6B5;cursor:pointer;background:#fff}
+.seg label:first-child{border-left:0}
+.seg label.on{background:#12305A;color:#fff}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.btn-ghost{background:#fff;border:1px solid #9AA6B5;color:#12305A}
+.badge{display:inline-flex;align-items:center;gap:8px;border:1.5px solid currentColor;border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;font-weight:700;white-space:nowrap;background:#fff}
+.bars{display:inline-flex;gap:2px;align-items:flex-end}
+.bars i{display:block;width:4px;border-radius:1px;background:currentColor;opacity:.22}
+.bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:9px}.bars i:nth-child(3){height:12px}.bars i:nth-child(4){height:15px}
+.bars i.on{opacity:1}
+.b-low{color:#2C5F86}.b-mod{color:#7A5A00}.b-high{color:#A8420C}.b-vh{color:#9B1C1C}
+.hz{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(200px,1.5fr) minmax(140px,1fr) 64px 112px;gap:16px;align-items:center;padding:14px 0;border-top:1px solid #E6EAF0}
+.hzn{font-weight:600}
+.hzc{font-size:12px;color:#4A5565}
+.calc{font-variant-numeric:tabular-nums;font-size:13px}
+.meter{height:8px;background:#E6EAF0;border-radius:4px;overflow:hidden}
+.meter span{display:block;height:100%}
+.score{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.ov{display:flex;flex-wrap:wrap;gap:28px;align-items:center}
+.ovscore{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;background:#EEF2F7;border-radius:6px;padding:4px 8px;color:#23395B}
+.rec{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:14px;padding:16px 0;border-top:1px solid #E6EAF0;align-items:start}
+.rank{width:28px;height:28px;border-radius:50%;background:#12305A;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.tog{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:13px;font-weight:600;color:#0B5550;white-space:nowrap}
+.tog input{width:18px;height:18px;accent-color:#0F766E;margin:0}
+.chg{font-size:13px;margin-top:6px}
+.assume{font-size:12px;color:#4A5565;background:#F6F8FA;border-radius:6px;padding:8px 10px;margin-top:8px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:#23395B;margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lnk{font-size:12px;font-weight:600}
+ul.as{margin:8px 0 0;padding-left:18px;font-size:13px;color:#334155}
+ul.as li{margin-bottom:6px}
+details summary{cursor:pointer;font-weight:600;color:#0B5550;font-size:13px;min-height:32px;display:flex;align-items:center}
+@media (max-width:700px){.wrap{padding:0 16px}.hz{grid-template-columns:1fr auto}.c-form{max-width:none}}
+</style>
+</head>
+<body>
+<div style="min-height:100%">
+  <header class="hdr">
+    <div class="wrap hdr-in">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"></path><path d="M8.5 13.5c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0"></path></svg>
+        <div>ClimateShield BIM<small>Early climate-risk screening for federal building projects</small></div>
+      </div>
+      <span class="tag">Proof of concept · Synthetic data</span>
+    </div>
+  </header>
+  <div class="notice" role="note">
+    <div class="wrap notice-in">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg>
+      Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.
+    </div>
+  </div>
+
+  <main class="wrap main">
+    <div class="cols">
+      <!-- FORM -->
+      <section class="c-form card" aria-labelledby="f-title">
+        <h2 class="h2" id="f-title">Project inputs</h2>
+        <p class="sub">Results update as you edit. Prefilled with a fictional demonstration project.</p>
+
+        <div class="sec">Project</div>
+        <div class="field"><label for="pn">Project name</label><input id="pn" class="ctl" value="Demonstration: District Health Clinic"></div>
+        <div class="field"><label for="loc">Location</label>
+          <select id="loc" class="ctl"><option selected>Shah Alam, Selangor</option><option>Putrajaya</option><option>Kota Bharu, Kelantan</option><option>Johor Bahru, Johor</option><option>George Town, Penang</option></select></div>
+        <div class="field"><label for="bt">Building type</label>
+          <select id="bt" class="ctl"><option>Government office</option><option>School</option><option selected>Healthcare facility</option></select>
+          <span class="help">Healthcare adds +1 vulnerability (must stay operational).</span></div>
+        <div class="field"><label for="dl">Design lifespan</label>
+          <select id="dl" class="ctl"><option>25 years</option><option selected>50 years (to 2076)</option><option>75 years</option></select></div>
+        <div class="field"><span class="flabel" id="hz-l">Assessment horizon</span>
+          <div class="seg" role="radiogroup" aria-labelledby="hz-l">
+            <label><input type="radio" name="h">2026</label><label><input type="radio" name="h">2030</label><label class="on"><input type="radio" name="h" checked>2050</label><label><input type="radio" name="h">2075</label>
+          </div>
+          <span class="help">2026 is an illustrative baseline. Future horizons are scenarios, not forecasts.</span></div>
+
+        <div class="sec">BIM-related building characteristics</div>
+        <div class="field"><label for="c1">Floor elevation relative to assumed flood level</label>
+          <select id="c1" class="ctl"><option>Below assumed flood level</option><option selected>At assumed flood level</option><option>Slightly above (limited freeboard)</option><option>Above (moderate freeboard)</option><option>Well above (generous freeboard)</option></select></div>
+        <div class="field"><label for="c2">Drainage adequacy</label>
+          <select id="c2" class="ctl"><option>Inadequate</option><option>Limited</option><option selected>Typical</option><option>Enhanced</option><option>Robust</option></select></div>
+        <div class="field"><label for="c3">Roof and wind resistance</label>
+          <select id="c3" class="ctl"><option>Poor resistance</option><option>Below typical resistance</option><option selected>Typical resistance</option><option>Enhanced resistance</option><option>High resistance</option></select></div>
+        <div class="field"><label for="c4">Thermal envelope</label>
+          <select id="c4" class="ctl"><option>Poor performance</option><option selected>Below typical performance</option><option>Typical performance</option><option>Enhanced performance</option><option>High performance</option></select></div>
+        <div class="field"><label for="c5">Moisture resistance</label>
+          <select id="c5" class="ctl"><option>Poor resistance</option><option>Below typical resistance</option><option selected>Typical resistance</option><option>Enhanced resistance</option><option>High resistance</option></select></div>
+
+        <button type="button" class="btn btn-ghost" style="width:100%;margin-top:6px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>
+          Reset to demonstration project</button>
+      </section>
+
+      <!-- RESULTS -->
+      <div class="c-res">
+        <section class="card" aria-labelledby="ov-t">
+          <div class="ov">
+            <div>
+              <div class="help" id="ov-t" style="font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:11px">Overall screening priority</div>
+              <div style="display:flex;align-items:baseline;gap:8px;margin-top:8px"><span class="ovscore b-vh">64</span><span class="help">/ 100</span></div>
+            </div>
+            <div style="flex:1 1 320px;display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High</span>
+                <span style="font-size:16px;font-weight:700">Flooding is the highest-priority hazard</span>
+              </div>
+              <div class="help">Taken from the single highest hazard score — never an average, so a critical hazard is not hidden.</div>
+              <div class="chips"><span class="chip">Shah Alam, Selangor</span><span class="chip">Healthcare facility</span><span class="chip">50-year life (to 2076)</span><span class="chip">Horizon 2050</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="hz-t">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+            <div><h2 class="h2" id="hz-t">Hazard scores</h2><p class="sub">Score = Severity × Exposure × Vulnerability ÷ 125 × 100. Each input is an ordinal 1–5.</p></div>
+            <span class="help">Bands: Low 0–20 · Moderate 21–40 · High 41–60 · Very High 61–100 (provisional)</span>
+          </div>
+          <div style="margin-top:12px">
+            <div class="hz">
+              <div><div class="hzn">Extreme rainfall</div><div class="hzc">Drainage: Typical</div></div>
+              <div class="calc">S 4 × E 4 × V 4 = <b>64</b> / 125</div>
+              <div class="meter" aria-hidden="true"><span style="width:51%;background:#C25515"></span></div>
+              <div class="score">51</div>
+              <div><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High</span></div>
+            </div>
+            <div class="hz" style="background:#FBF3F3;margin:0 -22px;padding:14px 22px">
+              <div><div class="hzn">Flooding <span class="help" style="font-weight:600">· top priority</span></div><div class="hzc">Floor elevation: At assumed flood level · <a class="lnk" href="score-explained.html">Show calculation</a></div></div>
+              <div class="calc">S 4 × E 4 × V 5 = <b>80</b> / 125</div>
+              <div class="meter" aria-hidden="true"><span style="width:64%;background:#9B1C1C"></span></div>
+              <div class="score">64</div>
+              <div><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High</span></div>
+            </div>
+            <div class="hz">
+              <div><div class="hzn">Extreme heat</div><div class="hzc">Thermal envelope: Below typical</div></div>
+              <div class="calc">S 4 × E 3 × V 5 = <b>60</b> / 125</div>
+              <div class="meter" aria-hidden="true"><span style="width:48%;background:#C25515"></span></div>
+              <div class="score">48</div>
+              <div><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High</span></div>
+            </div>
+            <div class="hz">
+              <div><div class="hzn">Humidity</div><div class="hzc">Moisture resistance: Typical</div></div>
+              <div class="calc">S 4 × E 3 × V 4 = <b>48</b> / 125</div>
+              <div class="meter" aria-hidden="true"><span style="width:38%;background:#A07A12"></span></div>
+              <div class="score">38</div>
+              <div><span class="badge b-mod"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></span>Moderate</span></div>
+            </div>
+            <div class="hz">
+              <div><div class="hzn">Strong winds</div><div class="hzc">Roof &amp; wind: Typical</div></div>
+              <div class="calc">S 2 × E 2 × V 4 = <b>16</b> / 125</div>
+              <div class="meter" aria-hidden="true"><span style="width:13%;background:#2C5F86"></span></div>
+              <div class="score">13</div>
+              <div><span class="badge b-low"><span class="bars" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>Low</span></div>
+            </div>
+          </div>
+          <p class="help" style="margin:12px 0 0">S = assumed climate severity at the horizon · E = assumed site exposure · V = vulnerability from one building characteristic (+1 healthcare criticality, max 5). Scores are illustrative indices, not probabilities.</p>
+        </section>
+
+        <section class="card" aria-labelledby="sc-t">
+          <h2 class="h2" id="sc-t">Scenario comparison</h2>
+          <p class="sub">The same building scored at each horizon. Building characteristics are held constant; only assumed severity changes.</p>
+          <svg viewBox="0 0 860 280" style="width:100%;height:auto;margin-top:12px;display:block" role="img" aria-label="Line chart of hazard scores at 2026, 2030, 2050 and 2075. Flooding 48, 48, 64, 64. Extreme rainfall 38, 38, 51, 51. Extreme heat 36, 36, 48, 60. Humidity 38, 38, 38, 48. Strong winds 13, 13, 13, 19.">
+            <rect x="60" y="20" width="700" height="88" fill="#FBEFEF"></rect>
+            <rect x="60" y="108" width="700" height="44" fill="#FCF2EA"></rect>
+            <rect x="60" y="152" width="700" height="44" fill="#FAF6E8"></rect>
+            <rect x="60" y="196" width="700" height="44" fill="#EEF3F8"></rect>
+            <g font-size="11" fill="#4A5565" font-family="Inter,sans-serif">
+              <text x="66" y="34">Very High</text><text x="66" y="122">High</text><text x="66" y="166">Moderate</text><text x="66" y="210">Low</text>
+              <text x="52" y="24" text-anchor="end">100</text><text x="52" y="112" text-anchor="end">60</text><text x="52" y="156" text-anchor="end">40</text><text x="52" y="200" text-anchor="end">20</text><text x="52" y="244" text-anchor="end">0</text>
+            </g>
+            <rect x="500" y="20" width="40" height="220" fill="#12305A" opacity="0.07"></rect>
+            <text x="520" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#12305A" font-family="Inter,sans-serif">Selected</text>
+            <line x1="60" y1="240" x2="760" y2="240" stroke="#9AA6B5"></line>
+            <g fill="none" stroke-width="2.5" stroke-linejoin="round">
+              <polyline points="80,211.4 300,211.4 520,211.4 740,198.2" stroke="#64748B" stroke-dasharray="10 4 2 4"></polyline>
+              <polyline points="80,156.4 300,156.4 520,156.4 740,134.4" stroke="#6B4FA3" stroke-dasharray="2 4"></polyline>
+              <polyline points="80,160.8 300,160.8 520,134.4 740,108" stroke="#C2410C" stroke-dasharray="8 4"></polyline>
+              <polyline points="80,156.4 300,156.4 520,127.8 740,127.8" stroke="#1D4E89"></polyline>
+              <polyline points="80,134.4 300,134.4 520,99.2 740,99.2" stroke="#0F766E" stroke-width="3.5"></polyline>
+            </g>
+            <g fill="#0F766E"><circle cx="80" cy="134.4" r="4"></circle><circle cx="300" cy="134.4" r="4"></circle><circle cx="520" cy="99.2" r="4"></circle><circle cx="740" cy="99.2" r="4"></circle></g>
+            <g font-size="12" font-family="Inter,sans-serif" font-weight="600">
+              <text x="750" y="100" fill="#0B5550">Flooding 64</text>
+              <text x="750" y="115" fill="#A8420C">Heat 60</text>
+              <text x="750" y="130" fill="#1D4E89">Rainfall 51</text>
+              <text x="750" y="145" fill="#5A3F92">Humidity 48</text>
+              <text x="750" y="202" fill="#475569">Winds 19</text>
+            </g>
+            <g font-size="12" fill="#23395B" text-anchor="middle" font-family="Inter,sans-serif">
+              <text x="80" y="262">2026 baseline</text><text x="300" y="262">2030</text><text x="520" y="262" font-weight="700">2050</text><text x="740" y="262">2075</text>
+            </g>
+          </svg>
+          <div class="legend" aria-hidden="true">
+            <span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#0F766E" stroke-width="3.5"></line></svg>Flooding</span>
+            <span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#1D4E89" stroke-width="2.5"></line></svg>Extreme rainfall</span>
+            <span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#C2410C" stroke-width="2.5" stroke-dasharray="8 4"></line></svg>Extreme heat</span>
+            <span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#6B4FA3" stroke-width="2.5" stroke-dasharray="2 4"></line></svg>Humidity</span>
+            <span><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#64748B" stroke-width="2.5" stroke-dasharray="10 4 2 4"></line></svg>Strong winds</span>
+          </div>
+          <details style="margin-top:10px"><summary>View as table</summary></details>
+        </section>
+
+        <section class="card" aria-labelledby="rc-t">
+          <h2 class="h2" id="rc-t">Prioritised design interventions</h2>
+          <p class="sub">For technical review — highest-risk hazard first. Apply one to see an illustrative before/after; climate assumptions stay fixed.</p>
+          <div style="margin-top:8px">
+            <div class="rec">
+              <span class="rank">1</span>
+              <div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong>Review floor elevation and critical equipment placement</strong><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Flooding 64</span></div>
+                <div class="chg">Floor elevation: <strong>At assumed flood level</strong> → <strong>Slightly above (limited freeboard)</strong></div>
+              </div>
+              <a class="tog" href="intervention-applied.html" style="text-decoration:none"><input type="checkbox" tabindex="-1" aria-hidden="true">Apply illustrative change</a>
+            </div>
+            <div class="rec">
+              <span class="rank">2</span>
+              <div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong>Review roof drainage and stormwater capacity</strong><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>Extreme rainfall 51</span></div>
+                <div class="chg">Drainage adequacy: <strong>Typical</strong> → <strong>Enhanced</strong></div>
+              </div>
+              <label class="tog"><input type="checkbox">Apply illustrative change</label>
+            </div>
+            <div class="rec">
+              <span class="rank">3</span>
+              <div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong>Review shading, insulation and passive cooling</strong><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>Extreme heat 48</span></div>
+                <div class="chg">Thermal envelope: <strong>Below typical</strong> → <strong>Typical</strong></div>
+              </div>
+              <label class="tog"><input type="checkbox">Apply illustrative change</label>
+            </div>
+            <div class="rec">
+              <span class="rank">4</span>
+              <div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong>Review moisture-resistant materials and ventilation</strong><span class="badge b-mod"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></span>Humidity 38</span></div>
+                <div class="chg">Moisture resistance: <strong>Typical</strong> → <strong>Enhanced</strong></div>
+              </div>
+              <label class="tog"><input type="checkbox">Apply illustrative change</label>
+            </div>
+            <div class="rec">
+              <span class="rank">5</span>
+              <div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><strong>Review roof fixings and facade resistance</strong><span class="badge b-low"><span class="bars" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>Strong winds 13</span></div>
+                <div class="chg">Roof and wind resistance: <strong>Typical</strong> → <strong>Enhanced</strong></div>
+              </div>
+              <label class="tog"><input type="checkbox">Apply illustrative change</label>
+            </div>
+          </div>
+          <div class="assume">No intervention applied. Before/after comparison appears here once one is selected.</div>
+        </section>
+
+        <section class="card" aria-labelledby="as-t">
+          <h2 class="h2" id="as-t">Data and assumptions</h2>
+          <ul class="as">
+            <li>All severity and exposure values are deterministic synthetic values invented for demonstration. They are not measured, modelled or official Malaysian climate data.</li>
+            <li>Risk bands and the max-score aggregation are provisional defaults requiring stakeholder review.</li>
+            <li>Each hazard takes vulnerability from exactly one building characteristic, so nothing is counted twice.</li>
+            <li>Potential future validation sources (not sources of these values): MetMalaysia, JPS/DID, NAHRIM, JKR.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<a href="./" style="position:fixed;right:16px;bottom:16px;z-index:50;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:#12305A;color:#fff;font:600 13px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(15,35,64,.25)">&larr; All screens</a>
+</body>
+</html>

@@ -54,6 +54,10 @@ tests/        unit tests
 
 The app deploys to Vercel as a static Next.js site with no environment variables or secrets. Connect the GitHub repository in Vercel: pushes to `main` deploy to production, and every other branch or pull request gets a preview URL.
 
+## Screen mockups
+
+`mockup/` is a standalone static site containing the eight designed screens: an index page plus one HTML file per screen. It has no build step and no dependency on the app. To deploy it as its own Vercel project, set **Root Directory** to `mockup` and **Framework Preset** to *Other*.
+
 ## Limitations
 
 Scores are illustrative ordinal indices, not probabilities or validated engineering thresholds. Climate values are invented for demonstration and are not MetMalaysia, JPS/DID, NAHRIM or JKR data; those bodies are listed only as potential future validation sources. Locations, building types, bands and aggregation rules are proposed defaults that need stakeholder review and technical validation before any operational use.
