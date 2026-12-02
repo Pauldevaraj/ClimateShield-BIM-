@@ -71,7 +71,7 @@ curl http://localhost:3000/api/v1/health
 
 ```json
 { "data": { "status": "ok", "appVersion": "0.1.0", "environment": "development", "commit": null,
-            "dataset": { "version": "0.1.0", "source": "bundled" },
+            "dataset": { "version": "0.2.0", "source": "bundled" },
             "database": { "status": "ok", "latencyMs": 42 }, "time": "…" } }
 ```
 
@@ -92,6 +92,8 @@ Every response uses the same envelope: `{ "data": … }` on success, `{ "error":
 | `npm run db:generate -- --name <change>` | Writes a migration from changes to `lib/server/schema.ts` |
 | `npm run db:check` | Fails if the schema has changes with no migration. CI runs this |
 | `npm run db:migrate` | Applies migrations to `DATABASE_MIGRATION_URL` (owner role). See [`docs/database.md`](./docs/database.md) |
+| `npm run db:import` | Validates `data/*.json` and imports it into `DATABASE_URL` as a new dataset version; unchanged data is not imported twice. `-- --dry-run` validates only, with no database (CI runs this). See [`docs/database.md`](./docs/database.md#datasets) |
+| `npm run db:promote -- <version>` | Makes an imported dataset version live and records who did it. With no version, lists versions and recent promotions |
 | `npm run smoke:api` | After a build: checks the server refuses to start without its required variables, and that `GET /api/v1/health` answers. With `SMOKE_DATABASE_URL` set it expects 200 from a real database; without it, a clean 503. CI runs this after `check` |
 
 ## Project structure

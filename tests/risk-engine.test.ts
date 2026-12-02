@@ -18,6 +18,8 @@ import {
 } from "@/lib/risk-engine";
 import type { ClimateDataset, HazardResult, ProjectInput } from "@/lib/types";
 
+const BANDS = climateDataset.riskBands.bands;
+
 function cloneDataset(): ClimateDataset {
   return structuredClone(climateDataset);
 }
@@ -51,12 +53,19 @@ describe("scoreToBand", () => {
     [61, "very-high"],
     [100, "very-high"],
   ])("score %i is %s", (score, band) => {
-    expect(scoreToBand(score)).toBe(band);
+    expect(scoreToBand(score, BANDS)).toBe(band);
   });
 
   it("rejects scores outside 0–100", () => {
-    expect(() => scoreToBand(-1)).toThrow(RangeError);
-    expect(() => scoreToBand(101)).toThrow(RangeError);
+    expect(() => scoreToBand(-1, BANDS)).toThrow(RangeError);
+    expect(() => scoreToBand(101, BANDS)).toThrow(RangeError);
+  });
+
+  it("uses the bands from the dataset, not fixed thresholds", () => {
+    const tuned = structuredClone(BANDS);
+    tuned[0].max = 30;
+    tuned[1].min = 31;
+    expect(scoreToBand(25, tuned)).toBe("low");
   });
 });
 
@@ -189,7 +198,7 @@ describe("overallPriority", () => {
     vulnerability: 1,
     rawRisk: 1,
     score,
-    band: scoreToBand(score),
+    band: scoreToBand(score, BANDS),
     characteristic: "floorElevation",
     characteristicOption: "at",
   });

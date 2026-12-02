@@ -50,6 +50,9 @@ export const CHARACTERISTIC_IDS = [
 ] as const;
 export type CharacteristicId = (typeof CHARACTERISTIC_IDS)[number];
 
+/** Risk bands, lowest first. Their score ranges live in the dataset (`riskBands`). */
+export const RISK_BAND_IDS = ["low", "moderate", "high", "very-high"] as const;
+
 /** An ordinal index used for severity, exposure and vulnerability. */
 export type Ordinal = 1 | 2 | 3 | 4 | 5;
 
@@ -84,10 +87,21 @@ export type ValidationResult =
 /** `null` means the value is unavailable — never interpreted as zero risk. */
 export type HazardValues = Record<HazardId, Ordinal | null>;
 
+/**
+ * An approximate town-centre point, for placing a location on a map (#19).
+ * Never a project site and never used in a score.
+ */
+export interface ApproximateCoordinates {
+  latitude: number;
+  longitude: number;
+  precision: "approximate-town-centre";
+}
+
 export interface LocationScenario {
   id: LocationId;
   name: string;
   state: string;
+  coordinates: ApproximateCoordinates;
   /** Assumed site exposure — constant across horizons. */
   exposure: HazardValues;
   /** Assumed hazard severity per horizon. */
@@ -113,6 +127,25 @@ export interface ClimateDataset {
   hazards: { id: HazardId; label: string; description: string }[];
   horizons: { id: Horizon; label: string }[];
   locations: LocationScenario[];
+  riskBands: RiskBands;
+}
+
+/** Score range of one band on the 0–100 scale, inclusive at both ends. */
+export interface RiskBandDefinition {
+  band: RiskBand;
+  label: string;
+  min: number;
+  max: number;
+}
+
+/**
+ * The bands that turn a 0–100 score into a label. Provisional until
+ * stakeholders tune them (architecture §15), so `provisional` must be true.
+ */
+export interface RiskBands {
+  provisional: true;
+  /** Lowest first; together they cover 0–100 with no gap or overlap. */
+  bands: RiskBandDefinition[];
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +209,7 @@ export interface InterventionRules {
 // Engine outputs
 // ---------------------------------------------------------------------------
 
-export type RiskBand = "low" | "moderate" | "high" | "very-high";
+export type RiskBand = (typeof RISK_BAND_IDS)[number];
 
 export interface AvailableHazardResult {
   status: "available";
