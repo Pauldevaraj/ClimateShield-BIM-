@@ -20,6 +20,7 @@ Hosted Postgres for the post-MVP backend (ticket 02, issue #4). Decisions: [`arc
 | --- | --- | --- |
 | `production` (default) | `br-curly-voice-bi944syg` | Production, once the backend ships. Not wired to Vercel yet; the demo does not use a database. |
 | `development` | `br-rough-mode-bit748w5` | Local development and Vercel previews. |
+| `ci-ticket-03-migration-test` | `br-morning-poetry-biue0qv1` | Throwaway branch used to test ticket 03's migration and constraints. Expires on its own at 14:00 UTC on 2 December 2026. |
 | `development-before-restore-drill` | `br-rough-silence-bi8txu5v` | Kept by the restore drill below (the pre-restore state of `development`). It is now `development`'s parent, so leave it unless you reset `development` first. |
 
 **Per-preview branches.** Each Vercel preview should get its own branch created from `development`. That needs the Neon integration installed on the Vercel project (a dashboard step, see [Setup still to do](#setup-still-to-do)). Until then every preview shares `development` through the Preview `DATABASE_URL`.
@@ -38,6 +39,41 @@ Each branch has its own `climateshield_app` password, so a leaked development cr
 The app uses Drizzle ORM over the Neon serverless HTTP driver (`lib/server/db.ts`). Every query is one HTTPS request, so serverless functions need no connection pool. Use the **pooled** host (`…-pooler…`) in connection strings.
 
 **Cold start.** An idle compute suspends after 5 minutes. The first query after that waits while it resumes: usually under a second, sometimes a few seconds. The health check allows 10 seconds. This is one reason live results stay in the browser and only saving touches the database (architecture D12).
+
+## Schema and migrations
+
+The schema is defined in TypeScript in [`lib/server/schema.ts`](../lib/server/schema.ts) (Drizzle ORM). Migrations are SQL files generated from it in [`db/migrations/`](../db/migrations/). The ER diagram is in [`architecture.md` §6.4](../architecture.md#64-database-post-mvp).
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:generate -- --name <what_changed>` | Writes a new migration from changes to `schema.ts`. Review the SQL before committing. |
+| `npm run db:check` | Fails if `schema.ts` has changes with no migration. No database needed; CI runs it. |
+| `npm run db:migrate` | Applies pending migrations to `DATABASE_MIGRATION_URL`, all in one transaction, and records them in `drizzle.__drizzle_migrations`. Refuses to run as `climateshield_app`. |
+| `npm run db:studio` | Drizzle Studio (browse data) on `DATABASE_MIGRATION_URL`. |
+
+`DATABASE_MIGRATION_URL` is the **owner** role (`neondb_owner`) connection string for the target branch. Use the direct host (no `-pooler`). It is only for migrations: never set it in Vercel's runtime variables or as `DATABASE_URL`.
+
+### Where migrations have run
+
+| Branch | Applied | How |
+| --- | --- | --- |
+| `development` | `0000_initial_schema` (2 Dec 2026) | Applied through the Neon console tools (this cloud workspace cannot reach Neon directly), in one transaction, with the same `drizzle.__drizzle_migrations` record `db:migrate` writes, so `db:migrate` sees it as applied. |
+| `production` | Nothing yet | Migrated by the deploy pipeline (ticket 21) before the backend first ships from `main`. |
+| CI throwaway branches | Every run, once `NEON_API_KEY` is set | The `migrations` job in `.github/workflows/ci.yml` branches from production, migrates twice (the second must be a no-op), runs `tests/db`, then deletes the branch (and it expires after 2 hours regardless). |
+
+### Expand/contract rules
+
+A deployment can be rolled back by promoting the previous Vercel deployment (ticket 21). That only works if the **previous** app version still runs against the **new** schema. So every migration must work with both the old and the new app:
+
+1. **Expand (any release):** add tables, nullable columns or columns with a default, new enum values, new indexes, new constraints that existing rows already satisfy. The old app ignores what it does not know.
+2. **Migrate code:** ship the app version that writes and reads the new shape. Backfill data if needed, in a separate migration or script.
+3. **Contract (a later release, once no deployed or rollback-candidate version uses the old shape):** drop columns or tables, rename, tighten to `NOT NULL`, change types.
+
+Never rename or drop in the same release that stops using something. A rename is add new → copy → switch code → drop old, over at least two releases.
+
+`tests/db/schema.test.ts` fails on `DROP`, `RENAME`, `ALTER COLUMN … TYPE` or `SET NOT NULL` in any migration. A real contract migration is added to its `allowedContract` list in the same pull request, so breaking the rule is deliberate and reviewed.
+
+Enum values can be added (expand) but not removed without a contract step. Removing a value from a `lib/types.ts` tuple therefore needs a contract migration too.
 
 ## Restore (point-in-time)
 
