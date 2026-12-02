@@ -5,25 +5,84 @@
  * via an explicit upgrade lookup. Location, horizon, hazard severity and
  * exposure are held constant, so any change in score comes solely from
  * the assumed change in vulnerability.
+ *
+ * An intervention is only offered (and only applied) when it actually lowers
+ * vulnerability. Moving up a category is not enough on its own: for a
+ * healthcare facility the +1 criticality adjustment can keep vulnerability at
+ * the cap of 5 (e.g. 5 + 1 → 5 before, 4 + 1 → 5 after).
  */
-import { assessProject } from "@/lib/risk-engine";
+import { assessProject, deriveVulnerability } from "@/lib/risk-engine";
 import {
   HAZARD_IDS,
   type Assessment,
   type BuildingCharacteristics,
+  type BuildingType,
   type ClimateDataset,
   type HazardComparison,
   type HazardId,
+  type InterventionBlockReason,
+  type InterventionRule,
   type InterventionRules,
+  type Ordinal,
   type ProjectInput,
   type Recommendation,
   type VulnerabilityRules,
 } from "@/lib/types";
 
+export interface InterventionEffect {
+  from: string;
+  to: string;
+  vulnerabilityBefore: Ordinal | null;
+  vulnerabilityAfter: Ordinal | null;
+  /** True only when vulnerability goes down. */
+  lowersVulnerability: boolean;
+  /** Why the intervention does nothing; null when it lowers vulnerability. */
+  blockedReason: InterventionBlockReason | null;
+}
+
+/**
+ * Works out what one intervention would actually do to vulnerability for this
+ * building, using the same vulnerability rules as the risk engine.
+ * Hazard severity and exposure play no part, so they cannot change.
+ */
+export function interventionEffect(
+  rule: InterventionRule,
+  characteristics: BuildingCharacteristics,
+  buildingType: BuildingType,
+  vulnerability: VulnerabilityRules,
+): InterventionEffect {
+  const from = characteristics[rule.characteristic];
+  const to = rule.upgrade[from] ?? from;
+  const before = deriveVulnerability(rule.hazard, characteristics, buildingType, vulnerability);
+  const after = deriveVulnerability(
+    rule.hazard,
+    { ...characteristics, [rule.characteristic]: to },
+    buildingType,
+    vulnerability,
+  );
+  const vulnerabilityBefore = before?.vulnerability ?? null;
+  const vulnerabilityAfter = after?.vulnerability ?? null;
+
+  let blockedReason: InterventionBlockReason | null = null;
+  if (to === from) blockedReason = "best-category";
+  else if (vulnerabilityBefore === null || vulnerabilityAfter === null) blockedReason = "unavailable";
+  else if (vulnerabilityAfter >= vulnerabilityBefore) blockedReason = "criticality-cap";
+
+  return {
+    from,
+    to,
+    vulnerabilityBefore,
+    vulnerabilityAfter,
+    lowersVulnerability: blockedReason === null,
+    blockedReason,
+  };
+}
+
 /** Recommendations for every scored hazard, highest risk first (ties by fixed hazard order). */
 export function buildRecommendations(
   assessment: Assessment,
   rules: InterventionRules,
+  vulnerability: VulnerabilityRules,
 ): Recommendation[] {
   const scored = assessment.hazards
     .filter((h) => h.status === "available")
@@ -34,8 +93,12 @@ export function buildRecommendations(
   return scored.flatMap((h, i) => {
     const rule = rules.rules.find((r) => r.hazard === h.hazard);
     if (!rule) return [];
-    const currentOption = assessment.input.characteristics[rule.characteristic];
-    const proposedOption = rule.upgrade[currentOption] ?? currentOption;
+    const effect = interventionEffect(
+      rule,
+      assessment.input.characteristics,
+      assessment.input.buildingType,
+      vulnerability,
+    );
     return [
       {
         rank: i + 1,
@@ -43,9 +106,12 @@ export function buildRecommendations(
         score: h.score,
         band: h.band,
         rule,
-        currentOption,
-        proposedOption,
-        canImprove: proposedOption !== currentOption,
+        currentOption: effect.from,
+        proposedOption: effect.to,
+        canImprove: effect.lowersVulnerability,
+        vulnerabilityBefore: effect.vulnerabilityBefore,
+        vulnerabilityAfter: effect.vulnerabilityAfter,
+        blockedReason: effect.blockedReason,
       },
     ];
   });
@@ -82,12 +148,21 @@ export function compareInterventions(
   interventions: InterventionRules,
 ): InterventionScenario {
   const before = assessProject(input, dataset, vulnerability);
-  const afterCharacteristics = applyInterventions(input.characteristics, appliedHazards, interventions);
+  // Ignore selections that would not lower vulnerability, e.g. one left ticked
+  // after the user changed the building type or category.
+  const effective = appliedHazards.filter((hazard) => {
+    const rule = interventions.rules.find((r) => r.hazard === hazard);
+    return (
+      rule !== undefined &&
+      interventionEffect(rule, input.characteristics, input.buildingType, vulnerability).lowersVulnerability
+    );
+  });
+  const afterCharacteristics = applyInterventions(input.characteristics, effective, interventions);
   // Same location and horizon: only characteristics differ.
   const after = assessProject({ ...input, characteristics: afterCharacteristics }, dataset, vulnerability);
 
   const changes = interventions.rules
-    .filter((r) => appliedHazards.includes(r.hazard))
+    .filter((r) => effective.includes(r.hazard))
     .map((r) => ({
       hazard: r.hazard,
       characteristic: r.characteristic,

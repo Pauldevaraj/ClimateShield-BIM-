@@ -46,7 +46,7 @@ export function ClimateShieldApp() {
     return {
       assessment,
       byHorizon: assessAcrossHorizons(input, climateDataset, vulnerabilityRules),
-      recommendations: buildRecommendations(assessment, interventionRules),
+      recommendations: buildRecommendations(assessment, interventionRules, vulnerabilityRules),
       scenario: compareInterventions(input, appliedHazards, climateDataset, vulnerabilityRules, interventionRules),
     };
   }, [input, appliedHazards]);
