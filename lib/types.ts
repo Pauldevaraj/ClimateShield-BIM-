@@ -227,9 +227,25 @@ export interface Recommendation {
   rule: InterventionRule;
   currentOption: string;
   proposedOption: string;
-  /** False when the characteristic is already at its best documented category. */
+  /**
+   * True only when applying the intervention actually lowers vulnerability.
+   * A changed category alone is not enough (see `blockedReason`).
+   */
   canImprove: boolean;
+  /** Vulnerability for this hazard now, and after the assumed one-category change. */
+  vulnerabilityBefore: Ordinal | null;
+  vulnerabilityAfter: Ordinal | null;
+  /** Why the intervention is not offered; null when it lowers vulnerability. */
+  blockedReason: InterventionBlockReason | null;
 }
+
+/**
+ * - "best-category": the characteristic is already at its best documented category.
+ * - "criticality-cap": the category improves, but the building-type criticality
+ *   adjustment keeps vulnerability at the cap of 5, so nothing changes.
+ * - "unavailable": vulnerability could not be derived for the current or next category.
+ */
+export type InterventionBlockReason = "best-category" | "criticality-cap" | "unavailable";
 
 export interface HazardComparison {
   hazard: HazardId;

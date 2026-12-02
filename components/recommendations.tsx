@@ -1,7 +1,13 @@
 import { ArrowRight } from "lucide-react";
 import { RiskBadge } from "@/components/risk-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { characteristicDefinition, climateDataset, hazardLabel, optionLabel } from "@/lib/data";
+import {
+  characteristicDefinition,
+  climateDataset,
+  hazardLabel,
+  optionLabel,
+  vulnerabilityRules,
+} from "@/lib/data";
 import type { InterventionScenario } from "@/lib/recommendations";
 import type { Assessment, HazardId, HazardResult, Recommendation } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -12,6 +18,24 @@ interface RecommendationsProps {
   scenario: InterventionScenario;
   applied: HazardId[];
   onToggle: (hazard: HazardId) => void;
+}
+
+/** Plain-English reason an intervention is not offered. */
+function blockedMessage(r: Recommendation, buildingType: string): string {
+  if (r.blockedReason === "criticality-cap") {
+    const bt = vulnerabilityRules.buildingTypes.find((b) => b.id === buildingType);
+    const label = bt?.label.toLowerCase() ?? "this building type";
+    const step = bt ? `+${bt.criticalityAdjustment} ` : "";
+    return (
+      `Not offered: moving up one category (to “${optionLabel(r.rule.characteristic, r.proposedOption)}”) ` +
+      `would not lower the score. The ${step}criticality adjustment for a ${label} keeps vulnerability at the ` +
+      `maximum of 5, so a larger design change would be needed.`
+    );
+  }
+  if (r.blockedReason === "unavailable") {
+    return "Not offered: vulnerability could not be worked out for this category.";
+  }
+  return "(already at the highest documented category)";
 }
 
 function ScoreCell({ result }: { result: HazardResult }) {
@@ -188,9 +212,16 @@ export function Recommendations({ recommendations, assessment, scenario, applied
                         <strong>{optionLabel(r.rule.characteristic, r.proposedOption)}</strong>
                       </>
                     ) : (
-                      <span className="text-muted-foreground">(already at the highest documented category)</span>
+                      r.blockedReason === "best-category" && (
+                        <span className="text-muted-foreground">{blockedMessage(r, assessment.input.buildingType)}</span>
+                      )
                     )}
                   </p>
+                  {!r.canImprove && r.blockedReason !== "best-category" && (
+                    <p id={`${checkboxId}-reason`} className="mt-1 text-sm text-muted-foreground">
+                      {blockedMessage(r, assessment.input.buildingType)}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-muted-foreground">{r.rule.description}</p>
                 </div>
                 <label
@@ -204,11 +235,14 @@ export function Recommendations({ recommendations, assessment, scenario, applied
                     id={checkboxId}
                     type="checkbox"
                     className="size-4 accent-teal"
-                    checked={isApplied}
+                    checked={isApplied && r.canImprove}
                     disabled={!r.canImprove}
+                    aria-describedby={
+                      !r.canImprove && r.blockedReason !== "best-category" ? `${checkboxId}-reason` : undefined
+                    }
                     onChange={() => onToggle(r.hazard)}
                   />
-                  {isApplied ? "Applied" : "Apply illustrative change"}
+                  {isApplied && r.canImprove ? "Applied" : "Apply illustrative change"}
                 </label>
               </li>
             );
