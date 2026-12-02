@@ -42,6 +42,12 @@ Post-MVP backlog: architecture, backend, database, security, operations, screen 
 | 16 | [[Feature] PDF report export](16-pdf-report-export.md) | [#18](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/18) | new-feature, design, frontend, backend, post-mvp | #9, #10, #11, #12 |
 | 17 | [[Feature] Map and location lookup](17-map-and-location-lookup.md) | [#19](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/19) | new-feature, design, frontend, backend, post-mvp | #6, #9, #21 |
 
+## Fixes
+
+| # | Ticket | Issue | Labels | Depends on |
+| --- | --- | --- | --- | --- |
+| 22 | [[Fix] Interventions that change nothing for healthcare at the worst category](22-healthcare-intervention-cap-fix.md) | [#31](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/31) | bug | None |
+
 ## Changes from the architecture review
 
 - Added tickets 18 (architecture decision and approval), 19 (reference-data API and assumptions panel), 20 (API security) and 21 (deployment, rollback and monitoring).
