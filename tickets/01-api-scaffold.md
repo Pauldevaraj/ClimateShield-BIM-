@@ -1,0 +1,30 @@
+# Ticket 01: [Backend] API scaffold
+
+**GitHub issue:** [Pauldevaraj/ClimateShield-BIM-#3](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/3)  
+**Labels:** backend, foundation, post-mvp
+
+> **Post-MVP.** The MVP brief (§2, §10) and architecture decision D1 rule out a backend, database and accounts. This ticket is part of the post-MVP evolution path ([architecture §15](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#15-evolution-path-post-mvp-requires-approval)) and needs approval before work starts. The January 2027 demo must keep working throughout.
+
+## Summary
+Set up the server side of the existing Next.js app so later tickets have somewhere to put API endpoints.
+
+## Scope
+- Add Next.js route handlers under `app/api/` with a versioned prefix (`/api/v1`).
+- Shared JSON response and error envelope (`{ data }` / `{ error: { code, message, fields? } }`).
+- Typed configuration loaded from environment variables, failing fast when one is missing.
+- `GET /api/v1/health` returning status, version and dataset version.
+- Extend CI (`.github/workflows/ci.yml`) so `npm run check` covers the API code.
+- Switch the page from fully static prerendering to a mode that supports route handlers, keeping the page itself static.
+
+## Acceptance criteria
+- [ ] `GET /api/v1/health` returns 200 locally and on a Vercel preview deployment.
+- [ ] Missing required environment variables stop the server from starting with a clear message.
+- [ ] Existing 48 unit tests and `npm run check` still pass.
+- [ ] README documents the new environment variables and how to run the API locally.
+
+## Depends on
+None
+
+## References
+- [architecture.md §10.3 Server and client split](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#103-server-and-client-split)
+- [architecture.md §12 Build and deployment](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/architecture.md#12-build-deployment-and-operation)
