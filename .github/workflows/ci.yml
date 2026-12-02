@@ -18,6 +18,8 @@ jobs:
       - run: npm run check
       # lib/server/schema.ts must match the committed migrations in db/migrations. No database needed.
       - run: npm run db:check
+      # The datasets pass the import validators and everything in them has a column. No database needed.
+      - run: npm run db:import -- --dry-run
       # Starts the built server: checks it refuses to start without APP_ENV and
       # DATABASE_URL, and that GET /api/v1/health answers. This job has no
       # database, so health must return a clean 503 "degraded".
@@ -25,7 +27,7 @@ jobs:
 
   # Applies every migration to a throwaway Neon branch made from production
   # (so new migrations are tested against the real schema), runs the database
-  # constraint tests, then deletes the branch. Needs the NEON_API_KEY secret and
+  # tests, imports and promotes the datasets, then deletes the branch. Needs the NEON_API_KEY secret and
   # the NEON_PROJECT_ID variable (docs/database.md); skipped until they exist.
   migrations:
     runs-on: ubuntu-latest
@@ -83,9 +85,23 @@ jobs:
         if: steps.branch.outputs.id != ''
         run: npm run db:migrate
 
-      - name: Database constraint tests
+      - name: Database constraint and dataset tests
         if: steps.branch.outputs.id != ''
         run: npx vitest run tests/db
+
+      # The real scripts end to end: import, re-import (must be a no-op), promote.
+      - name: Import, re-import and promote the datasets
+        if: steps.branch.outputs.id != ''
+        env:
+          PROMOTED_BY: ci
+        run: |
+          set -euo pipefail
+          export DATABASE_URL="$TEST_DATABASE_URL"
+          npm run db:import
+          npm run db:import | tee reimport.log
+          grep -q "^Unchanged:" reimport.log
+          version=$(jq -r .meta.version data/climate-scenarios.json)
+          npm run db:promote -- "$version"
 
       - name: Delete throwaway database branch
         if: always() && steps.branch.outputs.id != ''

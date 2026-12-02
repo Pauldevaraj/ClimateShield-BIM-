@@ -2,7 +2,7 @@
   "meta": {
     "title": "ClimateShield BIM synthetic demonstration scenarios",
     "status": "synthetic-demonstration",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "disclaimer": "All severity and exposure values are deterministic synthetic values invented for demonstration. They are not measured, modelled or official Malaysian climate data and must not be used for engineering design or statutory approval.",
     "potentialValidationSources": [
       {
@@ -27,7 +27,8 @@
       "Exposure represents assumed site exposure and is held constant across horizons.",
       "Severity represents assumed climate intensity at each horizon and never decreases over time in this dataset.",
       "Future horizons are illustrative scenarios, not forecasts or projections.",
-      "A null value means data is unavailable and is shown as unavailable, never as zero risk."
+      "A null value means data is unavailable and is shown as unavailable, never as zero risk.",
+      "Location coordinates are approximate town-centre points for placing each location on a map. They are not project sites and are not used in any score."
     ]
   },
   "hazards": [
@@ -80,6 +81,11 @@
       "id": "shah-alam",
       "name": "Shah Alam",
       "state": "Selangor",
+      "coordinates": {
+        "latitude": 3.0733,
+        "longitude": 101.5185,
+        "precision": "approximate-town-centre"
+      },
       "exposure": {
         "extreme-rainfall": 4,
         "flooding": 4,
@@ -127,6 +133,11 @@
       "id": "putrajaya",
       "name": "Putrajaya",
       "state": "Federal Territory of Putrajaya",
+      "coordinates": {
+        "latitude": 2.9264,
+        "longitude": 101.6964,
+        "precision": "approximate-town-centre"
+      },
       "exposure": {
         "extreme-rainfall": 3,
         "flooding": 2,
@@ -174,6 +185,11 @@
       "id": "kota-bharu",
       "name": "Kota Bharu",
       "state": "Kelantan",
+      "coordinates": {
+        "latitude": 6.1254,
+        "longitude": 102.2381,
+        "precision": "approximate-town-centre"
+      },
       "exposure": {
         "extreme-rainfall": 4,
         "flooding": 5,
@@ -221,6 +237,11 @@
       "id": "johor-bahru",
       "name": "Johor Bahru",
       "state": "Johor",
+      "coordinates": {
+        "latitude": 1.4927,
+        "longitude": 103.7414,
+        "precision": "approximate-town-centre"
+      },
       "exposure": {
         "extreme-rainfall": 3,
         "flooding": 3,
@@ -268,6 +289,11 @@
       "id": "george-town",
       "name": "George Town",
       "state": "Pulau Pinang",
+      "coordinates": {
+        "latitude": 5.4141,
+        "longitude": 100.3288,
+        "precision": "approximate-town-centre"
+      },
       "exposure": {
         "extreme-rainfall": 3,
         "flooding": 3,
@@ -311,5 +337,34 @@
         "Dense heritage urban fabric assumed to give moderate heat exposure."
       ]
     }
-  ]
+  ],
+  "riskBands": {
+    "provisional": true,
+    "bands": [
+      {
+        "band": "low",
+        "label": "Low",
+        "min": 0,
+        "max": 20
+      },
+      {
+        "band": "moderate",
+        "label": "Moderate",
+        "min": 21,
+        "max": 40
+      },
+      {
+        "band": "high",
+        "label": "High",
+        "min": 41,
+        "max": 60
+      },
+      {
+        "band": "very-high",
+        "label": "Very High",
+        "min": 61,
+        "max": 100
+      }
+    ]
+  }
 }

@@ -12,7 +12,8 @@
  *   cannot accept a value the TypeScript types do not know.
  * - One hazard maps to one characteristic, and no characteristic to two
  *   hazards (D4), enforced here as well as by the import validators.
- * - Exactly zero or one dataset version is live (D13).
+ * - Exactly zero or one dataset version is live (D13), and every promotion is
+ *   recorded in dataset_promotions (ticket 04).
  */
 import { sql } from "drizzle-orm";
 import {
@@ -38,6 +39,7 @@ import {
   HAZARD_IDS,
   HORIZONS,
   LOCATION_IDS,
+  RISK_BAND_IDS,
   type Assessment,
   type BuildingCharacteristics,
   type HazardId,
@@ -50,9 +52,6 @@ import type { compareInterventions } from "@/lib/recommendations";
 // ---------------------------------------------------------------------------
 // Enumerations (from lib/types.ts)
 // ---------------------------------------------------------------------------
-
-/** Risk bands; mirrors the RiskBand union in lib/types.ts. */
-export const RISK_BAND_IDS = ["low", "moderate", "high", "very-high"] as const;
 
 /** Dataset status. Only synthetic data exists; a validated status is a later expand migration. */
 export const DATASET_STATUSES = ["synthetic-demonstration"] as const;
@@ -109,6 +108,33 @@ export const datasetVersions = pgTable(
     // At most one live version: a unique index over the constant `true` for live rows only.
     uniqueIndex("dataset_versions_one_live_idx").on(t.isLive).where(sql`${t.isLive}`),
     check("dataset_versions_checksum_format", sql`${t.checksum} ~ '^[0-9a-f]{64}$'`),
+  ],
+);
+
+/**
+ * Audit log of `npm run db:promote` (ticket 04): one row per change of the
+ * live version, never updated or deleted. RESTRICT keeps the versions it names.
+ */
+export const datasetPromotions = pgTable(
+  "dataset_promotions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    datasetVersionId: uuid("dataset_version_id")
+      .notNull()
+      .references(() => datasetVersions.id, { onDelete: "restrict" }),
+    /** The version that was live before; NULL for the first promotion. */
+    previousDatasetVersionId: uuid("previous_dataset_version_id").references(() => datasetVersions.id, {
+      onDelete: "restrict",
+    }),
+    /** Who ran the promotion (PROMOTED_BY, or the operating-system user). */
+    promotedBy: text("promoted_by").notNull(),
+    /** The database role that ran it. */
+    databaseRole: text("database_role").notNull().default(sql`current_user`),
+    promotedAt: timestamp("promoted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("dataset_promotions_promoted_at_idx").on(t.promotedAt.desc()),
+    check("dataset_promotions_promoted_by", sql`char_length(btrim(${t.promotedBy})) between 1 and 200`),
   ],
 );
 
