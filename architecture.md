@@ -480,20 +480,17 @@ flowchart LR
 
 ## 13. Implementation status
 
-Snapshot of the `architecture-scaffold` working tree when this document was written:
-
 | Area | Status |
 | --- | --- |
-| `lib/types.ts`, `lib/risk-engine.ts`, `lib/recommendations.ts`, `lib/data.ts`, `lib/demo-project.ts` | Implemented |
-| `data/*.json` (3 files) | Implemented, synthetic |
-| `tests/` — 48 unit tests | Passing (`vitest run`) |
-| `components/project-form.tsx`, `risk-dashboard.tsx`, `scenario-chart.tsx`, `risk-badge.tsx`, `ui/*` | Implemented |
-| `components/climate-shield-app.tsx` | **Missing.** Imported by `app/page.tsx`, so `tsc` and `next build` fail until it exists. Responsibilities are in §8. |
-| `components/recommendations.tsx` | **Missing.** Responsibilities are in §9 and §10. |
-| `README.md` | Still the create-next-app default. Needs setup, test and build commands and a description of the project (brief §9). |
-| `.github/workflows/ci.yml` | Not present (recommended, §12.1) |
-| Vercel project | Not yet linked |
-| Git | Only `PROJECT_BRIEF.md` is committed. Scaffold files are untracked; `tsconfig.tsbuildinfo` is gitignored and should stay uncommitted. |
+| Domain and data (`lib/`, `data/`) | Implemented |
+| `tests/`: 48 unit tests | Passing |
+| UI: `climate-shield-app.tsx`, `project-form.tsx`, `risk-dashboard.tsx`, `scenario-chart.tsx`, `recommendations.tsx`, `assumptions-panel.tsx`, `risk-badge.tsx` | Implemented to match the screen mockup (8 states, desktop and mobile) |
+| `npm run check` (typecheck, lint, test, build) | Passing; the page is prerendered as static content |
+| `README.md` | Setup, scripts, structure, deployment and limitations |
+| `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
+| Vercel project | Connect the GitHub repository in Vercel (§12.1) |
+
+**Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 
 ---
 

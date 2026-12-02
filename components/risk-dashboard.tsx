@@ -1,134 +1,281 @@
+"use client";
+
+import { useState } from "react";
 import { AlertTriangle, Info } from "lucide-react";
 import { RiskBadge } from "@/components/risk-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { characteristicDefinition, climateDataset, hazardLabel, optionLabel, vulnerabilityRules } from "@/lib/data";
-import { designLifeEndYear } from "@/lib/risk-engine";
-import type { Assessment, HazardResult } from "@/lib/types";
+import { bandLabel, designLifeEndYear, RISK_BANDS } from "@/lib/risk-engine";
+import type { Assessment, AvailableHazardResult, HazardResult, RiskBand } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-function HazardCard({ result, isTop }: { result: HazardResult; isTop: boolean }) {
+const METER_FILL: Record<RiskBand, string> = {
+  low: "bg-risk-low",
+  moderate: "bg-risk-moderate",
+  high: "bg-risk-high",
+  "very-high": "bg-risk-very-high",
+};
+
+const SCORE_TEXT: Record<RiskBand, string> = {
+  low: "text-risk-low",
+  moderate: "text-risk-moderate",
+  high: "text-risk-high",
+  "very-high": "text-risk-very-high",
+};
+
+function Breakdown({ result, assessment }: { result: AvailableHazardResult; assessment: Assessment }) {
+  const location = climateDataset.locations.find((l) => l.id === assessment.input.location);
+  const def = characteristicDefinition(result.characteristic);
+  const option = def?.options.find((o) => o.id === result.characteristicOption);
+  const bt = vulnerabilityRules.buildingTypes.find((b) => b.id === assessment.input.buildingType);
+  const band = RISK_BANDS.find((b) => b.band === result.band)!;
+  const label = hazardLabel(result.hazard).toLowerCase();
+
+  const factors = [
+    {
+      k: "Severity",
+      v: result.severity,
+      p: `Assumed ${label} intensity for ${location?.name} at the ${assessment.input.horizon} horizon (synthetic).`,
+    },
+    {
+      k: "× Exposure",
+      v: result.exposure,
+      p: `Assumed site exposure for ${location?.name}. Held constant across horizons (synthetic).`,
+    },
+    {
+      k: "× Vulnerability",
+      v: result.vulnerability,
+      p: `${def?.label}: “${option?.label}” = ${option?.vulnerability}${
+        bt && bt.criticalityAdjustment > 0 ? `, plus ${bt.criticalityAdjustment} for ${bt.label.toLowerCase()} criticality (capped at 5)` : ""
+      }.`,
+    },
+  ];
+
+  return (
+    <div className="pb-4">
+      <h4 className="text-sm font-bold">How this score is calculated</h4>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {factors.map((f) => (
+          <div key={f.k} className="rounded-md border bg-white p-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{f.k}</p>
+            <p className="my-1 text-3xl font-bold tabular-nums">{f.v}</p>
+            <p className="text-xs text-slate-700">{f.p}</p>
+          </div>
+        ))}
+      </div>
+      <ol className="mt-3 flex flex-wrap items-center gap-2 text-sm tabular-nums" aria-label="Calculation steps">
+        <li className="rounded-md border bg-white px-3 py-1.5">
+          {result.severity} × {result.exposure} × {result.vulnerability} = <strong>{result.rawRisk}</strong> raw
+        </li>
+        <li aria-hidden="true" className="text-muted-foreground">→</li>
+        <li className="rounded-md border bg-white px-3 py-1.5">
+          {result.rawRisk} ÷ 125 × 100 = <strong>{result.score}</strong>
+        </li>
+        <li aria-hidden="true" className="text-muted-foreground">→</li>
+        <li className="rounded-md border bg-white px-3 py-1.5">
+          <strong>{bandLabel(result.band)}</strong> (band {band.min}–{band.max})
+        </li>
+      </ol>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Only {def?.label.toLowerCase()} feeds {label} vulnerability, so no building characteristic is counted
+        twice. This is an illustrative ordinal index — not a probability or a validated engineering threshold.
+      </p>
+    </div>
+  );
+}
+
+function HazardRow({
+  result,
+  assessment,
+  isTop,
+  expanded,
+  onToggle,
+}: {
+  result: HazardResult;
+  assessment: Assessment;
+  isTop: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
   const label = hazardLabel(result.hazard);
+  const panelId = `calc-${result.hazard}`;
 
   if (result.status === "unavailable") {
+    const def = characteristicDefinition(vulnerabilityRules.hazardCharacteristic[result.hazard]);
     return (
-      <li className="rounded-lg border border-dashed bg-muted/50 p-4">
-        <div className="flex items-start justify-between gap-2">
+      <li className="-mx-5 grid gap-x-4 gap-y-2 bg-slate-50 px-5 py-3.5 md:grid-cols-[minmax(150px,1.2fr)_minmax(190px,1.5fr)_minmax(100px,1fr)_56px_124px] md:items-center">
+        <div>
           <h3 className="font-semibold">{label}</h3>
-          <RiskBadge band={null} />
+          <p className="text-xs text-muted-foreground">{def?.label}</p>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Score unavailable — missing {result.missing.join(", ")}. This is not a zero-risk result.
+        <p className="text-sm">
+          Missing: {result.missing.join(", ")}
+          <span className="block text-xs text-muted-foreground">Unavailable — not treated as zero risk</span>
         </p>
+        <div
+          aria-hidden="true"
+          className="h-2 rounded border border-dashed border-slate-400 bg-[repeating-linear-gradient(45deg,#e6eaf0_0_6px,#fff_6px_10px)]"
+        />
+        <p className="text-right text-xl font-bold text-muted-foreground" aria-hidden="true">—</p>
+        <div><RiskBadge band={null} /></div>
       </li>
     );
   }
 
-  const characteristic = characteristicDefinition(result.characteristic);
   return (
-    <li className={`rounded-lg border bg-card p-4 ${isTop ? "ring-2 ring-navy" : ""}`}>
-      <div className="flex items-start justify-between gap-2">
+    <li className={cn("-mx-5 px-5", (isTop || expanded) && "bg-red-50/60")}>
+      <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 py-3.5 md:grid-cols-[minmax(150px,1.2fr)_minmax(190px,1.5fr)_minmax(100px,1fr)_56px_124px] md:items-center">
         <div>
-          <h3 className="font-semibold">{label}</h3>
-          {isTop && (
-            <p className="text-xs font-semibold uppercase tracking-wide text-navy">Highest priority</p>
-          )}
+          <h3 className="font-semibold">
+            {label}
+            {isTop && <span className="ml-1 text-xs font-semibold text-muted-foreground">· top priority</span>}
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            {characteristicDefinition(result.characteristic)?.label}:{" "}
+            {optionLabel(result.characteristic, result.characteristicOption)} ·{" "}
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={expanded}
+              aria-controls={panelId}
+              className="font-semibold text-teal underline-offset-2 hover:underline"
+            >
+              {expanded ? "Hide calculation" : "Show calculation"}
+            </button>
+          </p>
         </div>
-        <RiskBadge band={result.band} />
+        <div className="order-last col-span-2 text-sm tabular-nums md:order-none md:col-span-1">
+          S {result.severity} × E {result.exposure} × V {result.vulnerability} = <strong>{result.rawRisk}</strong> / 125
+        </div>
+        <div className="order-last col-span-2 h-2 overflow-hidden rounded bg-slate-200 md:order-none md:col-span-1" aria-hidden="true">
+          <div className={cn("h-full", METER_FILL[result.band])} style={{ width: `${result.score}%` }} />
+        </div>
+        <p className="hidden text-right text-xl font-bold tabular-nums md:block">{result.score}</p>
+        <div className="flex items-center justify-end gap-2 md:justify-start">
+          <span className="text-xl font-bold tabular-nums md:hidden">{result.score}</span>
+          <RiskBadge band={result.band} />
+        </div>
       </div>
-      <p className="mt-2 text-3xl font-bold tabular-nums text-navy">
-        {result.score}
-        <span className="text-base font-normal text-muted-foreground"> / 100</span>
-      </p>
-      <details className="mt-2 text-sm">
-        <summary className="cursor-pointer font-medium text-teal">How this score was calculated</summary>
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-          <dt className="text-muted-foreground">Hazard severity</dt>
-          <dd className="tabular-nums">{result.severity} / 5</dd>
-          <dt className="text-muted-foreground">Site exposure</dt>
-          <dd className="tabular-nums">{result.exposure} / 5</dd>
-          <dt className="text-muted-foreground">Vulnerability</dt>
-          <dd className="tabular-nums">
-            {result.vulnerability} / 5{" "}
-            <span className="text-muted-foreground">
-              ({characteristic?.label}: {optionLabel(result.characteristic, result.characteristicOption)})
-            </span>
-          </dd>
-        </dl>
-        <p className="mt-2 rounded bg-muted px-2 py-1 font-mono text-xs">
-          {result.severity} × {result.exposure} × {result.vulnerability} = {result.rawRisk}; round({result.rawRisk} ÷ 125 × 100) ={" "}
-          {result.score}
-        </p>
-      </details>
+      {expanded && (
+        <div id={panelId}>
+          <Breakdown result={result} assessment={assessment} />
+        </div>
+      )}
     </li>
   );
 }
 
 export function RiskDashboard({ assessment }: { assessment: Assessment }) {
   const { input, overall, hazards } = assessment;
+  const [expanded, setExpanded] = useState<string | null>(null);
   const location = climateDataset.locations.find((l) => l.id === input.location);
-  const horizon = climateDataset.horizons.find((h) => h.id === input.horizon);
   const buildingType = vulnerabilityRules.buildingTypes.find((b) => b.id === input.buildingType);
   const lifeEnd = designLifeEndYear(input.designLifespan);
-  const horizonBeforeLifeEnd = Number(input.horizon) < lifeEnd;
+  const horizonBeforeLifeEnd = Number(input.horizon) < lifeEnd && input.horizon !== "2075";
+  const scored = hazards.filter((h) => h.status === "available").length;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Screening results</CardTitle>
-        <CardDescription>
-          {input.projectName} · {buildingType?.label} · {location?.name} · {horizon?.label}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-5">
-        <section
-          aria-labelledby="overall-heading"
-          className="rounded-lg bg-navy p-5 text-primary-foreground"
-        >
-          <h3 id="overall-heading" className="text-sm font-semibold uppercase tracking-wide opacity-80">
-            Overall screening priority
-          </h3>
-          {overall.status === "available" ? (
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              <p className="text-4xl font-bold tabular-nums">{overall.score}</p>
-              <RiskBadge band={overall.band} />
-              <p className="text-sm">
-                Driven by <strong>{hazardLabel(overall.hazard)}</strong> — the highest individual hazard
-                score (scores are not averaged).
+    <div className="flex flex-col gap-5">
+      <Card className={overall.status === "available" && overall.band === "very-high" ? "border-red-200" : undefined}>
+        <CardContent className="flex flex-wrap items-center gap-7 p-5">
+          <div>
+            <h2 className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+              Overall screening priority{overall.status === "available" && overall.partial ? " · partial" : ""}
+            </h2>
+            {overall.status === "available" ? (
+              <p className="mt-2 flex items-baseline gap-2">
+                <span className={cn("text-5xl font-bold leading-none tabular-nums", SCORE_TEXT[overall.band])}>
+                  {overall.score}
+                </span>
+                <span className="text-sm text-muted-foreground">/ 100</span>
               </p>
-              {overall.partial && (
-                <p className="flex w-full items-center gap-2 text-sm">
-                  <AlertTriangle className="size-4" aria-hidden="true" />
-                  Some hazards could not be scored; the priority reflects available data only.
+            ) : (
+              <p className="mt-2 text-2xl font-bold text-muted-foreground">Unavailable</p>
+            )}
+          </div>
+          <div className="flex min-w-[260px] flex-1 flex-col gap-2.5">
+            {overall.status === "available" ? (
+              <>
+                <p className="flex flex-wrap items-center gap-3">
+                  <RiskBadge band={overall.band} />
+                  <span className="text-base font-bold">
+                    {hazardLabel(overall.hazard)} is the highest-priority hazard{overall.partial ? " scored" : ""}
+                  </span>
                 </p>
-              )}
+                <p className="text-xs text-muted-foreground">
+                  Taken from the single highest hazard score — never an average, so a critical hazard is not hidden.
+                </p>
+                {overall.partial && (
+                  <p role="status" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      <strong>Partial result — {scored} of {hazards.length} hazards scored.</strong> The overall
+                      priority may be understated.
+                    </span>
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm">No hazard could be scored with the current data.</p>
+            )}
+            <div className="flex flex-wrap gap-2 text-xs">
+              {[
+                location ? `${location.name}, ${location.state}` : null,
+                buildingType?.label,
+                `${input.designLifespan}-year life (to ${lifeEnd})`,
+                `Horizon ${input.horizon}`,
+              ]
+                .filter(Boolean)
+                .map((c) => (
+                  <span key={c} className="rounded bg-muted px-2 py-1 text-slate-700">{c}</span>
+                ))}
             </div>
-          ) : (
-            <p className="mt-2">Unavailable — no hazard could be scored with the current data.</p>
-          )}
-        </section>
+          </div>
+        </CardContent>
+      </Card>
 
-        {horizonBeforeLifeEnd && (
-          <p className="flex items-start gap-2 rounded-md border border-teal/40 bg-secondary p-3 text-sm text-secondary-foreground">
-            <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            The {input.designLifespan}-year design life extends to about {lifeEnd}, beyond the selected
-            horizon. Consider also reviewing a later horizon.
-          </p>
-        )}
-
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Hazard scores">
-          {hazards.map((h) => (
-            <HazardCard
-              key={h.hazard}
-              result={h}
-              isTop={overall.status === "available" && overall.hazard === h.hazard}
-            />
-          ))}
-        </ul>
-
-        <p className="text-xs text-muted-foreground">
-          Provisional bands: Low 0–20 · Moderate 21–40 · High 41–60 · Very High 61–100. Scores are
-          illustrative ordinal indices, not probabilities or validated engineering thresholds.
+      {horizonBeforeLifeEnd && (
+        <p className="flex items-start gap-2 rounded-md border border-teal/40 bg-secondary p-3 text-sm text-secondary-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          The {input.designLifespan}-year design life extends to about {lifeEnd}, beyond the selected horizon.
+          Consider also reviewing a later horizon.
         </p>
-      </CardContent>
-    </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">Hazard scores</CardTitle>
+              <CardDescription>
+                Score = Severity × Exposure × Vulnerability ÷ 125 × 100. Each input is an ordinal 1–5.
+              </CardDescription>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Bands: Low 0–20 · Moderate 21–40 · High 41–60 · Very High 61–100 (provisional)
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y border-t" aria-label="Hazard scores">
+            {hazards.map((h) => (
+              <HazardRow
+                key={h.hazard}
+                result={h}
+                assessment={assessment}
+                isTop={overall.status === "available" && overall.hazard === h.hazard}
+                expanded={expanded === h.hazard}
+                onToggle={() => setExpanded((e) => (e === h.hazard ? null : h.hazard))}
+              />
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            S = assumed climate severity at the horizon · E = assumed site exposure · V = vulnerability from one
+            building characteristic (with building-type criticality, max 5). Scores are illustrative indices, not
+            probabilities.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

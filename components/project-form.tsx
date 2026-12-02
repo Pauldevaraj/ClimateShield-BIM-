@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { climateDataset, vulnerabilityRules } from "@/lib/data";
 import { DESIGN_LIFESPANS, type CharacteristicId, type ValidationErrors } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 /** Raw, possibly-invalid form state. Validated by the risk engine before use. */
 export interface FormDraft {
@@ -29,32 +30,38 @@ interface ProjectFormProps {
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="text-sm text-destructive">
+    <p id={id} className="text-xs font-semibold text-destructive">
       {message}
     </p>
   );
 }
 
+const legendClass = "mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground";
+const controlClass = "h-11 border-input aria-[invalid=true]:border-2 aria-[invalid=true]:bg-red-50/40";
+
 export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormProps) {
-  const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) =>
-    onChange({ ...draft, [key]: value });
+  const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => onChange({ ...draft, [key]: value });
+  const errorEntries = Object.entries(errors).filter(([, m]) => Boolean(m)) as [string, string][];
 
   const selectField = (
-    key: "location" | "buildingType" | "designLifespan" | "horizon",
+    key: "location" | "buildingType" | "designLifespan",
     label: string,
     options: { value: string; label: string }[],
+    help?: string,
   ) => {
     const id = `field-${key}`;
     const errorId = `${id}-error`;
+    const helpId = `${id}-help`;
     return (
       <div className="grid gap-1.5">
         <Label htmlFor={id}>{label}</Label>
         <NativeSelect
           id={id}
+          className={controlClass}
           value={draft[key]}
           onChange={(e) => set(key, e.target.value)}
           aria-invalid={errors[key] ? true : undefined}
-          aria-describedby={errors[key] ? errorId : undefined}
+          aria-describedby={[help ? helpId : "", errors[key] ? errorId : ""].join(" ").trim() || undefined}
         >
           <option value="">Select…</option>
           {options.map((o) => (
@@ -63,30 +70,50 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
             </option>
           ))}
         </NativeSelect>
+        {help && (
+          <p id={helpId} className="text-xs text-muted-foreground">
+            {help}
+          </p>
+        )}
         <FieldError id={errorId} message={errors[key]} />
       </div>
     );
   };
 
+  const healthcare = vulnerabilityRules.buildingTypes.find((b) => b.criticalityAdjustment > 0);
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Project inputs</CardTitle>
-        <CardDescription>
-          Results update as you edit. Start from the prefilled demonstration project or enter your own
-          simplified inputs.
-        </CardDescription>
+        <CardTitle className="text-base">Project inputs</CardTitle>
+        <CardDescription>Results update as you edit. Prefilled with a fictional demonstration project.</CardDescription>
       </CardHeader>
       <CardContent>
+        {errorEntries.length > 0 && (
+          <div role="alert" className="mb-5 rounded-md border-2 border-destructive bg-red-50 px-4 py-3">
+            <p className="text-sm font-bold text-red-900">
+              {errorEntries.length} {errorEntries.length === 1 ? "field needs" : "fields need"} attention
+            </p>
+            <ul className="mt-1.5 list-disc pl-5 text-sm">
+              {errorEntries.map(([field, message]) => (
+                <li key={field}>
+                  <a href={`#field-${field}`} className="font-semibold text-red-900 underline">
+                    {message}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <form className="grid gap-6" onSubmit={(e) => e.preventDefault()} noValidate>
           <fieldset className="grid gap-4">
-            <legend className="mb-1 text-sm font-semibold uppercase tracking-wide text-teal">
-              1. Project
-            </legend>
+            <legend className={legendClass}>Project</legend>
             <div className="grid gap-1.5">
               <Label htmlFor="field-projectName">Project name</Label>
               <Input
                 id="field-projectName"
+                className={controlClass}
                 value={draft.projectName}
                 maxLength={100}
                 onChange={(e) => set("projectName", e.target.value)}
@@ -104,33 +131,71 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
               "buildingType",
               "Building type",
               vulnerabilityRules.buildingTypes.map((b) => ({ value: b.id, label: b.label })),
+              healthcare ? `${healthcare.label} adds +${healthcare.criticalityAdjustment} vulnerability (must stay operational).` : undefined,
             )}
             {selectField(
               "designLifespan",
               "Design lifespan",
-              DESIGN_LIFESPANS.map((y) => ({ value: String(y), label: `${y} years` })),
+              DESIGN_LIFESPANS.map((y) => ({ value: String(y), label: `${y} years (to ${2026 + y})` })),
             )}
+
+            <div className="grid gap-1.5">
+              <span className="text-sm font-medium" id="field-horizon">
+                Assessment horizon
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="field-horizon"
+                aria-describedby="field-horizon-help"
+                className={cn(
+                  "grid grid-cols-4 overflow-hidden rounded-md border border-input",
+                  errors.horizon && "border-2 border-destructive",
+                )}
+              >
+                {climateDataset.horizons.map((h, i) => {
+                  const checked = draft.horizon === h.id;
+                  return (
+                    <label
+                      key={h.id}
+                      className={cn(
+                        "relative flex h-11 cursor-pointer items-center justify-center text-sm font-semibold focus-within:ring-2 focus-within:ring-ring focus-within:ring-inset",
+                        i > 0 && "border-l border-input",
+                        checked ? "bg-navy text-white" : "bg-white text-foreground hover:bg-muted",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="horizon"
+                        value={h.id}
+                        checked={checked}
+                        onChange={() => set("horizon", h.id)}
+                        className="sr-only"
+                      />
+                      {h.id}
+                    </label>
+                  );
+                })}
+              </div>
+              <p id="field-horizon-help" className="text-xs text-muted-foreground">
+                2026 is an illustrative baseline. Future horizons are scenarios, not forecasts.
+              </p>
+              <FieldError id="field-horizon-error" message={errors.horizon} />
+            </div>
           </fieldset>
 
           <fieldset className="grid gap-4">
-            <legend className="mb-1 text-sm font-semibold uppercase tracking-wide text-teal">
-              2. BIM-related building characteristics
-            </legend>
+            <legend className={legendClass}>BIM-related building characteristics</legend>
             {vulnerabilityRules.characteristics.map((c) => {
               const id = `field-${c.id}`;
               const errorId = `${id}-error`;
               return (
                 <div key={c.id} className="grid gap-1.5">
                   <Label htmlFor={id}>{c.label}</Label>
-                  <p id={`${id}-help`} className="text-xs text-muted-foreground">
-                    {c.help}
-                  </p>
                   <NativeSelect
                     id={id}
+                    className={controlClass}
                     value={draft.characteristics[c.id]}
-                    onChange={(e) =>
-                      set("characteristics", { ...draft.characteristics, [c.id]: e.target.value })
-                    }
+                    onChange={(e) => set("characteristics", { ...draft.characteristics, [c.id]: e.target.value })}
                     aria-invalid={errors[c.id] ? true : undefined}
                     aria-describedby={[`${id}-help`, errors[c.id] ? errorId : ""].join(" ").trim()}
                   >
@@ -141,24 +206,16 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
                       </option>
                     ))}
                   </NativeSelect>
+                  <p id={`${id}-help`} className="text-xs text-muted-foreground">
+                    {c.help}
+                  </p>
                   <FieldError id={errorId} message={errors[c.id]} />
                 </div>
               );
             })}
           </fieldset>
 
-          <fieldset className="grid gap-4">
-            <legend className="mb-1 text-sm font-semibold uppercase tracking-wide text-teal">
-              3. Climate assessment horizon
-            </legend>
-            {selectField(
-              "horizon",
-              "Assessment horizon",
-              climateDataset.horizons.map((h) => ({ value: h.id, label: h.label })),
-            )}
-          </fieldset>
-
-          <Button type="button" variant="outline" onClick={onReset}>
+          <Button type="button" variant="outline" className="h-11" onClick={onReset}>
             <RotateCcw aria-hidden="true" />
             Reset to demonstration project
           </Button>

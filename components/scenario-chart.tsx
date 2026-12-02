@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   Legend,
   Line,
+  ReferenceArea,
   LineChart,
   ReferenceLine,
   ResponsiveContainer,
@@ -16,13 +17,21 @@ import { climateDataset, hazardLabel } from "@/lib/data";
 import { HAZARD_IDS, HORIZONS, type Assessment, type HazardId, type Horizon } from "@/lib/types";
 
 /** Colour + dash pattern per hazard, so lines are distinguishable without colour. */
-const SERIES: Record<HazardId, { color: string; dash: string }> = {
-  "extreme-rainfall": { color: "#12305a", dash: "0" },
-  flooding: { color: "#0f766e", dash: "6 3" },
-  "extreme-heat": { color: "#c2410c", dash: "2 3" },
-  humidity: { color: "#7c3aed", dash: "10 4 2 4" },
-  "strong-winds": { color: "#64748b", dash: "4 4" },
+const SERIES: Record<HazardId, { color: string; dash: string; width: number }> = {
+  flooding: { color: "#0f766e", dash: "0", width: 3.5 },
+  "extreme-rainfall": { color: "#1d4e89", dash: "0", width: 2.5 },
+  "extreme-heat": { color: "#c2410c", dash: "8 4", width: 2.5 },
+  humidity: { color: "#6b4fa3", dash: "2 4", width: 2.5 },
+  "strong-winds": { color: "#64748b", dash: "10 4 2 4", width: 2.5 },
 };
+
+/** Provisional risk bands shaded behind the lines. */
+const BANDS = [
+  { y1: 60, y2: 100, fill: "#fbefef", label: "Very High" },
+  { y1: 40, y2: 60, fill: "#fcf2ea", label: "High" },
+  { y1: 20, y2: 40, fill: "#faf6e8", label: "Moderate" },
+  { y1: 0, y2: 20, fill: "#eef3f8", label: "Low" },
+];
 
 interface ScenarioChartProps {
   byHorizon: Record<Horizon, Assessment>;
@@ -43,19 +52,31 @@ export function ScenarioChart({ byHorizon, selectedHorizon }: ScenarioChartProps
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Scenario comparison across horizons</CardTitle>
+        <CardTitle className="text-base">Scenario comparison</CardTitle>
         <CardDescription>
           Same building and location; only assumed hazard severity changes between horizons. Illustrative
           scenarios, not forecasts.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="h-72 w-full" role="img" aria-label="Line chart of hazard scores by horizon. The same values are listed in the table below.">
+        <div className="h-80 w-full" role="img" aria-label="Line chart of hazard scores by horizon. The same values are listed in the table below.">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#d9dee6" />
-              <XAxis dataKey="horizon" tick={{ fontSize: 12 }} />
-              <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tick={{ fontSize: 12 }} />
+            <LineChart data={rows} margin={{ top: 16, right: 12, bottom: 0, left: -16 }}>
+              {BANDS.map((b) => (
+                <ReferenceArea
+                  key={b.label}
+                  y1={b.y1}
+                  y2={b.y2}
+                  fill={b.fill}
+                  fillOpacity={1}
+                  stroke="none"
+                  ifOverflow="hidden"
+                  label={{ value: b.label, position: "insideTopLeft", fontSize: 11, fill: "#4a5565" }}
+                />
+              ))}
+              <CartesianGrid strokeDasharray="3 3" stroke="#d7dde5" vertical={false} />
+              <XAxis dataKey="horizon" tick={{ fontSize: 12 }} interval={0} />
+              <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 100]} tick={{ fontSize: 12 }} />
               <ReferenceLine x={horizonLabel(selectedHorizon)} stroke="#12305a" strokeOpacity={0.4} label={{ value: "Selected", fontSize: 11, position: "insideTop" }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -67,7 +88,7 @@ export function ScenarioChart({ byHorizon, selectedHorizon }: ScenarioChartProps
                   name={hazardLabel(h)}
                   stroke={SERIES[h].color}
                   strokeDasharray={SERIES[h].dash}
-                  strokeWidth={2}
+                  strokeWidth={SERIES[h].width}
                   dot={{ r: 3 }}
                   connectNulls={false}
                   isAnimationActive={false}

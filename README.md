@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ClimateShield BIM
 
-## Getting Started
+BIM-enabled climate risk screening for resilient federal building projects in Malaysia: a proof-of-concept web app for the January 2027 capstone demonstration.
 
-First, run the development server:
+> **Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.**
+
+Planners, architects and engineers (KKR, JKR and design teams) pick a location, building type, design lifespan and climate horizon, and enter five simplified BIM-related building characteristics. The app then:
+
+- scores five hazards (extreme rainfall, flooding, extreme heat, humidity, strong winds) as `severity × exposure × vulnerability`, scaled to 0–100;
+- shows the calculation behind every score and the overall screening priority, which is the highest hazard score and never an average;
+- compares the same building across the 2026 baseline and the 2030, 2050 and 2075 horizons;
+- ranks design interventions for technical review and shows an illustrative before/after with climate assumptions held constant.
+
+All data is synthetic and stored as local JSON. There is no backend, database, authentication or paid API.
+
+## Documents
+
+- [`PROJECT_BRIEF.md`](./PROJECT_BRIEF.md): scope and acceptance criteria
+- [`architecture.md`](./architecture.md): architecture, data model, methodology and decisions
+
+## Local setup
+
+Requires Node.js 20 or later.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. The page loads a prefilled demonstration project; **Reset to demonstration project** restores it.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run typecheck` | TypeScript strict type check |
+| `npm run lint` | ESLint |
+| `npm test` | Vitest unit tests (scoring, bands, missing data, aggregation, interventions) |
+| `npm run build` | Production build. Also validates the JSON datasets, so bad data fails the build |
+| `npm run check` | All of the above, in order. CI runs this on every push and pull request |
 
-## Learn More
+## Project structure
 
-To learn more about Next.js, take a look at the following resources:
+```text
+app/          layout, page, theme (Tailwind v4)
+components/   ClimateShieldApp (state owner), form, dashboard, chart, recommendations, assumptions
+lib/          types, risk engine, recommendations, data loading and validation, demo project
+data/         climate-scenarios.json, vulnerability-rules.json, intervention-rules.json (synthetic)
+tests/        unit tests
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deployment
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The app deploys to Vercel as a static Next.js site with no environment variables or secrets. Connect the GitHub repository in Vercel: pushes to `main` deploy to production, and every other branch or pull request gets a preview URL.
 
-## Deploy on Vercel
+## Limitations
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Scores are illustrative ordinal indices, not probabilities or validated engineering thresholds. Climate values are invented for demonstration and are not MetMalaysia, JPS/DID, NAHRIM or JKR data; those bodies are listed only as potential future validation sources. Locations, building types, bands and aggregation rules are proposed defaults that need stakeholder review and technical validation before any operational use.

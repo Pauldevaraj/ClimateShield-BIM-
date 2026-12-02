@@ -22,7 +22,16 @@ export const BAND_FILL: Record<RiskBand, string> = {
  * Risk band indicator that does not rely on colour alone:
  * it always shows the text label and a 1–4 level marker.
  */
-export function RiskBadge({ band, className }: { band: RiskBand | null; className?: string }) {
+export function RiskBadge({
+  band,
+  className,
+  label,
+}: {
+  band: RiskBand | null;
+  className?: string;
+  /** Optional text shown instead of the band name, e.g. "Flooding 64"; the band is still announced. */
+  label?: string;
+}) {
   if (band === null) {
     return (
       <span
@@ -53,8 +62,10 @@ export function RiskBadge({ band, className }: { band: RiskBand | null; classNam
           />
         ))}
       </span>
-      {bandLabel(band)}
-      <span className="sr-only">risk band (level {level} of 4)</span>
+      {label ?? bandLabel(band)}
+      <span className="sr-only">
+        {label ? `, ${bandLabel(band)}` : ""} risk band (level {level} of 4)
+      </span>
     </span>
   );
 }

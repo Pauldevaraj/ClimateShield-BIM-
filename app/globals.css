@@ -2,29 +2,29 @@
 
 /* Government-facing palette: navy, teal and neutral backgrounds. */
 :root {
-  --background: #f6f7f9;
-  --foreground: #0f1b2d;
+  --background: #f3f5f8;
+  --foreground: #0f2340;
   --card: #ffffff;
-  --card-foreground: #0f1b2d;
+  --card-foreground: #0f2340;
   --muted: #eef1f5;
-  --muted-foreground: #4b5a6e;
-  --border: #d9dee6;
-  --input: #c7cfda;
+  --muted-foreground: #4a5565;
+  --border: #d7dde5;
+  --input: #9aa6b5;
   --ring: #0f766e;
   --primary: #12305a;
   --primary-foreground: #ffffff;
   --secondary: #e6f4f2;
   --secondary-foreground: #0f4f4a;
-  --destructive: #b42318;
+  --destructive: #a61b1b;
   --navy: #12305a;
   --teal: #0f766e;
 
   /* Risk bands — always paired with a text label and level marker. */
-  --risk-low: #2f7d4f;
-  --risk-moderate: #a16207;
-  --risk-high: #c2410c;
-  --risk-very-high: #b42318;
-  --risk-unavailable: #64748b;
+  --risk-low: #2c5f86;
+  --risk-moderate: #7a5a00;
+  --risk-high: #a8420c;
+  --risk-very-high: #9b1c1c;
+  --risk-unavailable: #4a5565;
 }
 
 @theme inline {
@@ -49,7 +49,7 @@
   --color-risk-high: var(--risk-high);
   --color-risk-very-high: var(--risk-very-high);
   --color-risk-unavailable: var(--risk-unavailable);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 @layer base {
