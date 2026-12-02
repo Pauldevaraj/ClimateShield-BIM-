@@ -9,7 +9,7 @@
 Protect the public API before anything can be saved, especially while saves are anonymous (before #15).
 
 ## Scope
-- Rate limiting per IP on write endpoints and on reference data (e.g. Vercel Firewall rules or Upstash rate limiting); 429 with `Retry-After`.
+- Rate limiting per IP on write endpoints and on reference data with **Vercel Firewall** rules (decided, §16.3); 429 with `Retry-After`.
 - Request body size limits and strict JSON parsing; reject unknown fields.
 - Project ids are random UUIDs; no listing of anonymous projects; ids never sequential.
 - Anonymous saved projects are read-only by link; editing requires a secret edit token returned only to the creator (until accounts replace it).

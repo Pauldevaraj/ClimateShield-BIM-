@@ -16,14 +16,14 @@ Update the build and deploy pipeline (architecture §12) for a system with a dat
 
 ## Monitoring
 - Structured server logs with a request id; Vercel log drain or equivalent.
-- Error monitoring for API and browser (e.g. Sentry), with personal data scrubbed.
-- Uptime check on `/api/v1/health`; alert to the team on failure or a spike in 5xx/429.
+- Error monitoring with **Vercel's built-in logs and observability** only (no third-party service, §16.3): server errors logged with a request id, browser errors sent to a small logging endpoint, personal data left out.
+- Scheduled check of `/api/v1/health` (e.g. a GitHub Actions cron); alert to the team on failure or a spike in 5xx/429.
 - Basic dashboard: request rate, error rate, latency of save, database connections.
 
 ## Acceptance criteria
 - [ ] A preview deployment migrates its own database branch automatically.
 - [ ] The rollback runbook is in the repo and has been rehearsed once on a preview.
-- [ ] A forced error appears in error monitoring within a minute, without personal data.
+- [ ] A forced error appears in Vercel logs within a minute, without personal data.
 - [ ] The health-check alert fires when the API is down.
 
 ## Depends on

@@ -9,13 +9,13 @@
 Create the hosted Postgres database the backend will use, with separate development and production environments.
 
 ## Scope
-- Hosted Postgres project (Neon recommended: serverless, works with Vercel, cheap branching).
+- Neon Postgres 18 project in Singapore (AWS `ap-southeast-1`), already created (architecture §16.3).
 - A `production` branch and a `development` branch; each Vercel preview deployment gets its own database branch from development.
 - Connection strings stored as Vercel environment variables and local `.env.local` (gitignored); never committed.
 - A database API key stored as a **GitHub Actions secret** so CI can create and delete throwaway test branches (used by #8).
 - A least-privilege application role separate from the owner role.
-- Point-in-time restore on production with a documented retention period.
-- Choose and install the database client / ORM used by later tickets (e.g. Drizzle or Prisma) and add a connection helper.
+- Point-in-time restore on production: the current plan's 6-hour window is accepted for now; document it and revisit before real user data is stored.
+- Install **Drizzle ORM** with the Neon serverless driver (decided, §16.3) and add a connection helper.
 - Note the cold-start behaviour of a serverless database (first request after idle); this is why live results stay in the browser (#20).
 
 ## Acceptance criteria

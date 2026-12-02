@@ -73,7 +73,7 @@ flowchart LR
   end
   db[("Neon Postgres, Singapore<br/>prod / dev / per-preview branches")]
   auth["Auth provider<br/>(ticket #15)"]
-  mon["Error monitoring and<br/>uptime checks (#23)"]
+  mon["Vercel logs and observability,<br/>health check (#23)"]
   gh["GitHub<br/>source of truth + CI"]
 
   user -- "browser" --> page
@@ -695,7 +695,7 @@ flowchart LR
   1. App: promote the previous Vercel deployment (safe because of expand/contract).
   2. Data: promote the previous dataset version (`npm run db:promote`).
   3. Database: point-in-time restore, last resort.
-- **Monitoring:** structured logs with a request id, error monitoring for API and browser with personal data scrubbed, uptime check on `/api/v1/health`, alerts on downtime or spikes in 5xx/429 (#23).
+- **Monitoring:** Vercel's built-in logs and observability, with no third-party service. Structured server logs with a request id and personal data left out, browser errors reported to a small API endpoint that logs them, a scheduled check of `/api/v1/health` (e.g. a GitHub Actions cron), and alerts on downtime or spikes in 5xx/429 (#23).
 - **Security baseline:** same-origin only, Content-Security-Policy, HSTS and related headers, rate and body-size limits, no stack traces in errors, dependency audit and secret scanning in CI (#22).
 
 ---
@@ -779,10 +779,12 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 
 | Decision | Status | Ticket |
 | --- | --- | --- |
-| Database hosting region | **Decided:** Singapore, AWS `ap-southeast-1`. Personal data from accounts (#15) is transferred outside Malaysia, so the privacy notice must say so and the transfer must meet PDPA cross-border rules. Confirm KKR/JKR accept this before accounts ship. | #4, #15 |
-| Database provider | **Decided:** Neon (Postgres 18). A Neon project already exists in `ap-southeast-1`. The current plan keeps 6 hours of restore history; the point-in-time restore period required by #4 may need a paid plan. | #4 |
-| ORM / query layer | Drizzle or Prisma | #4 |
-| Auth provider | Neon Auth, Auth.js or Clerk | #15 |
-| Rate limiting | Vercel Firewall rules or Upstash | #22 |
-| Error monitoring | Sentry or Vercel's built-in tools | #23 |
-| Data retention period | To agree with stakeholders under PDPA | #15 |
+| App hosting | **Decided:** Vercel. The demo deploys from the `demo` branch; post-MVP work deploys from `main` with a preview for every pull request. | #3, #23 |
+| Database hosting region | **Decided:** Singapore, AWS `ap-southeast-1`. Personal data from accounts (#15) is transferred outside Malaysia, so the privacy notice must say so and the transfer must meet PDPA cross-border rules. **Owner:** the project owner handles PDPA and KKR/JKR acceptance before accounts ship. | #4, #15 |
+| Database provider | **Decided:** Neon (Postgres 18), project in `ap-southeast-1`. | #4 |
+| Backup / restore window | **Decided for now:** the current Neon plan's 6 hours of point-in-time restore history. Revisit before real user data is stored. | #4, #23 |
+| ORM / query layer | **Decided:** Drizzle ORM with the Neon serverless driver. | #4 |
+| Auth provider | **Decided:** Neon Auth (users stored in the project database). | #15 |
+| Rate limiting | **Decided:** Vercel Firewall rules. | #22 |
+| Error monitoring | **Decided:** Vercel's built-in logs and observability. No third-party error-monitoring service. | #23 |
+| Data retention period | **Open.** The project owner will decide. Needed before accounts (#15) ship. | #15 |

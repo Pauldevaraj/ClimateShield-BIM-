@@ -17,9 +17,9 @@ Let users create an account and sign in so projects belong to someone.
 - Sign-in pages and account menu; save requires sign-in once this ships; a project saved anonymously can be claimed after signing in.
 
 ## Backend
-- Authentication via a managed provider (e.g. Neon Auth, Auth.js or Clerk); `users` table linked to `projects.owner`.
+- Authentication with **Neon Auth** (decided, §16.3); users live in the project database and link to `projects.owner`.
 - Every project/assessment endpoint checks ownership; CSRF protection for cookie sessions.
-- **Malaysia PDPA 2010:** privacy notice shown at sign-up, collect only name and email, a written retention period, account and data deletion on request, and where data is hosted documented (KKR/JKR users may require a Malaysian or approved region).
+- **Malaysia PDPA 2010:** privacy notice shown at sign-up, collect only name and email, a written retention period, account and data deletion on request, and the privacy notice states that data is hosted in Singapore (cross-border transfer). The project owner handles PDPA and KKR/JKR acceptance and sets the retention period before this ships.
 - Retention job removes unclaimed anonymous projects after the agreed period.
 
 ## Acceptance criteria
