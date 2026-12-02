@@ -5,7 +5,7 @@
 **Status of this document:** describes two things:
 
 1. **The MVP as built.** Sections without a *Post-MVP* label describe the code in the repository today and what runs in production (see [§13 Implementation status](#13-implementation-status)).
-2. **The post-MVP target architecture.** Subsections labelled **Post-MVP** describe the backend, database and features planned in [`tickets/`](./tickets/README.md) (GitHub issues #3–#23). Decisions D12–D14 (§14) govern them. None of it is built yet, and it must not merge to `main` until the approval and demo freeze in [§16](#16-post-mvp-approval-and-rollout) are recorded.
+2. **The post-MVP target architecture.** Subsections labelled **Post-MVP** describe the backend, database and features planned in [`tickets/`](./tickets/README.md) (GitHub issues #3–#23). Decisions D12–D14 (§14) govern them. None of it is built yet. Approval and the demo freeze are recorded in [§16](#16-post-mvp-approval-and-rollout).
 
 > Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.
 
@@ -71,7 +71,7 @@ flowchart LR
     page["Static page<br/>(live engine in browser)"]
     api["API route handlers<br/>/api/v1/*"]
   end
-  db[("Hosted Postgres (e.g. Neon)<br/>prod / dev / per-preview branches")]
+  db[("Neon Postgres, Singapore<br/>prod / dev / per-preview branches")]
   auth["Auth provider<br/>(ticket #15)"]
   mon["Error monitoring and<br/>uptime checks (#23)"]
   gh["GitHub<br/>source of truth + CI"]
@@ -84,7 +84,7 @@ flowchart LR
   gh -- "push → CI → migrate → deploy" --> vercel
 ```
 
-Runtime dependencies become the API and the database. The page still works without them for live results: reference data falls back to a snapshot bundled at build time (§10.3), and only saving and loading need the network. Hosting region for the database is an open decision (§16) because KKR/JKR may require Malaysian or approved hosting.
+Runtime dependencies become the API and the database. The page still works without them for live results: reference data falls back to a snapshot bundled at build time (§10.3), and only saving and loading need the network. The database is hosted on Neon in Singapore (AWS `ap-southeast-1`), the closest region to Malaysia (§16.3).
 
 ---
 
@@ -758,26 +758,29 @@ The brief says not to expand scope without approval. Post-MVP work (D12–D14, t
 
 | Item | Value |
 | --- | --- |
-| Approved by | *Pending* |
-| Role | *Pending* |
-| Date | *Pending* |
-| Scope approved | *Pending* (all 21 tickets, or foundation and screens #3–#14 and #21–#23 only) |
+| Approved by | Pauldevaraj (GitHub) |
+| Role | Project owner |
+| Date | 2 December 2026 |
+| Scope approved | Post-MVP architecture (D12–D14) and the full backlog, tickets #3–#23 |
 
 ### 16.2 Protecting the January 2027 demo
 
-Before any backend code merges to `main`, one of these must be in place (decision pending):
+**Decision: demo freeze (Option A).**
 
-- **Option A (recommended): demo freeze.** Tag the current MVP commit (e.g. `demo-2027-01`) and deploy the demo from that tag. Backend work merges to `main` normally.
-- **Option B: feature flag.** Backend features merge to `main` behind a flag that is off in production until after the demo.
+- The MVP is frozen at commit `70f2c01`, tagged **`demo-2027-01`**. The app code at that commit is identical to the merged MVP (PR #2); later commits on `main` before the freeze changed documentation only.
+- A **`demo`** branch points at the same commit. The demo deployment builds from `demo`, so merges to `main` cannot change it.
+- Only demo-critical fixes go to `demo` (by pull request), and each one is also merged back to `main`.
+- Backend work merges to `main` normally.
+- The §12.2 walkthrough must pass on the demo deployment, including offline, before the demonstration.
 
-Either way, the §12.2 walkthrough must pass on the demo deployment, including offline.
+The rejected alternative was a feature flag on `main`. It is riskier because unfinished backend code would ship in the same build as the demo.
 
-### 16.3 Open decisions
+### 16.3 Decisions and open items
 
-| Decision | Options | Ticket |
+| Decision | Status | Ticket |
 | --- | --- | --- |
-| Database hosting region | Region closest to Malaysia (e.g. Singapore) vs. a Malaysian or government-approved host if KKR/JKR require it | #4, #15 |
-| Database provider | Neon (recommended: Vercel integration, branching) or another hosted Postgres | #4 |
+| Database hosting region | **Decided:** Singapore, AWS `ap-southeast-1`. Personal data from accounts (#15) is transferred outside Malaysia, so the privacy notice must say so and the transfer must meet PDPA cross-border rules. Confirm KKR/JKR accept this before accounts ship. | #4, #15 |
+| Database provider | **Decided:** Neon (Postgres 18). A Neon project already exists in `ap-southeast-1`. The current plan keeps 6 hours of restore history; the point-in-time restore period required by #4 may need a paid plan. | #4 |
 | ORM / query layer | Drizzle or Prisma | #4 |
 | Auth provider | Neon Auth, Auth.js or Clerk | #15 |
 | Rate limiting | Vercel Firewall rules or Upstash | #22 |
