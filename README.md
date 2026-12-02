@@ -97,6 +97,8 @@ Every response uses the same envelope: `{ "data": … }` on success, `{ "error":
 | `npm run db:migrate` | Applies migrations to `DATABASE_MIGRATION_URL` (owner role). See [`docs/database.md`](./docs/database.md) |
 | `npm run db:import` | Validates `data/*.json` and imports it into `DATABASE_URL` as a new dataset version; unchanged data is not imported twice. `-- --dry-run` validates only, with no database (CI runs this). See [`docs/database.md`](./docs/database.md#datasets) |
 | `npm run db:promote -- <version>` | Makes an imported dataset version live and records who did it. With no version, lists versions and recent promotions |
+| `npm run audit:prod` | Fails on a high or critical advisory in a production dependency. CI runs this |
+| `npm run firewall:apply` | Applies the rate-limit rules in `security/firewall-rules.json` to the Vercel Firewall (`-- --dry-run` to preview). See [`docs/security.md`](./docs/security.md) |
 | `npm run smoke:api` | After a build: checks the server refuses to start without its required variables, and that `GET /api/v1/health` answers. With `SMOKE_DATABASE_URL` set it expects 200 from a real database; without it, a clean 503. CI runs this after `check` |
 | `npm run vercel:build` | Vercel's build command (`vercel.json`): on a preview, migrates the database branch the preview uses, imports and promotes the datasets, then builds. Elsewhere it only builds. See [`docs/operations.md`](./docs/operations.md) |
 | `npm run health:check -- <url>` | Checks `GET /api/v1/health` on a deployment (3 attempts). The scheduled *Health check* workflow runs it every 15 minutes |
@@ -109,7 +111,9 @@ components/   ClimateShieldApp (state owner), form, dashboard, chart, recommenda
 lib/          types, risk engine, recommendations, data loading and validation, demo project
 lib/server/   server-only: typed config, API response envelope, database client, schema.ts
 db/migrations/ SQL migrations generated from lib/server/schema.ts
-docs/         database.md (Neon branches, roles, restore runbook), operations.md (deploy, rollback, monitoring)
+docs/         database.md (Neon branches, roles, restore runbook), operations.md (deploy, rollback, monitoring), security.md (API protection)
+security/     firewall-rules.json (Vercel Firewall rate limits)
+middleware.ts same-origin guard for /api/* writes
 instrumentation.ts  validates configuration when the server starts
 data/         climate-scenarios.json, vulnerability-rules.json, intervention-rules.json (synthetic)
 tests/        unit tests; tests/api/ for the API; tests/db/ for the schema (*.db.test.ts need TEST_DATABASE_URL)

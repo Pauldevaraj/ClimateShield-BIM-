@@ -11,8 +11,11 @@ import { describeError, log, pathOf, requestIdFor, runWithRequestId } from "@/li
 
 export type ApiErrorCode =
   | "bad_request"
+  | "forbidden"
   | "not_found"
   | "method_not_allowed"
+  | "payload_too_large"
+  | "unsupported_media_type"
   | "validation_failed"
   | "payload_too_large"
   | "unsupported_media_type"
