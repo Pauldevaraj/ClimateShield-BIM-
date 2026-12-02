@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+/* Government-facing palette: navy, teal and neutral backgrounds. */
+:root {
+  --background: #f3f5f8;
+  --foreground: #0f2340;
+  --card: #ffffff;
+  --card-foreground: #0f2340;
+  --muted: #eef1f5;
+  --muted-foreground: #4a5565;
+  --border: #d7dde5;
+  --input: #9aa6b5;
+  --ring: #0f766e;
+  --primary: #12305a;
+  --primary-foreground: #ffffff;
+  --secondary: #e6f4f2;
+  --secondary-foreground: #0f4f4a;
+  --destructive: #a61b1b;
+  --navy: #12305a;
+  --teal: #0f766e;
+
+  /* Risk bands — always paired with a text label and level marker. */
+  --risk-low: #2c5f86;
+  --risk-moderate: #7a5a00;
+  --risk-high: #a8420c;
+  --risk-very-high: #9b1c1c;
+  --risk-unavailable: #4a5565;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-destructive: var(--destructive);
+  --color-navy: var(--navy);
+  --color-teal: var(--teal);
+  --color-risk-low: var(--risk-low);
+  --color-risk-moderate: var(--risk-moderate);
+  --color-risk-high: var(--risk-high);
+  --color-risk-very-high: var(--risk-very-high);
+  --color-risk-unavailable: var(--risk-unavailable);
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+}

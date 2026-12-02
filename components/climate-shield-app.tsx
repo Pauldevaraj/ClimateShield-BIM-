@@ -1,0 +1,193 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { AlertTriangle, Pencil, ShieldCheck } from "lucide-react";
+import { AssumptionsPanel } from "@/components/assumptions-panel";
+import { ProjectForm, type FormDraft } from "@/components/project-form";
+import { Recommendations } from "@/components/recommendations";
+import { RiskDashboard } from "@/components/risk-dashboard";
+import { ScenarioChart } from "@/components/scenario-chart";
+import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/data";
+import { DEMO_PROJECT } from "@/lib/demo-project";
+import { buildRecommendations, compareInterventions } from "@/lib/recommendations";
+import { assessAcrossHorizons, assessProject, validateProjectInput } from "@/lib/risk-engine";
+import type { HazardId, ProjectInput } from "@/lib/types";
+
+export const DISCLAIMER =
+  "Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.";
+
+function toDraft(input: ProjectInput): FormDraft {
+  return {
+    projectName: input.projectName,
+    location: input.location,
+    buildingType: input.buildingType,
+    designLifespan: String(input.designLifespan),
+    horizon: input.horizon,
+    characteristics: { ...input.characteristics },
+  };
+}
+
+/**
+ * Owns all interactive state (the raw form draft and the applied interventions).
+ * Everything else is derived on each render from the pure domain functions,
+ * so results can never go stale.
+ */
+export function ClimateShieldApp() {
+  const [draft, setDraft] = useState<FormDraft>(() => toDraft(DEMO_PROJECT));
+  const [appliedHazards, setAppliedHazards] = useState<HazardId[]>([]);
+  const [inputsOpenOnMobile, setInputsOpenOnMobile] = useState(false);
+
+  const validation = useMemo(() => validateProjectInput(draft, vulnerabilityRules), [draft]);
+  const input = validation.ok ? validation.value : null;
+
+  const derived = useMemo(() => {
+    if (!input) return null;
+    const assessment = assessProject(input, climateDataset, vulnerabilityRules);
+    return {
+      assessment,
+      byHorizon: assessAcrossHorizons(input, climateDataset, vulnerabilityRules),
+      recommendations: buildRecommendations(assessment, interventionRules),
+      scenario: compareInterventions(input, appliedHazards, climateDataset, vulnerabilityRules, interventionRules),
+    };
+  }, [input, appliedHazards]);
+
+  const errors = validation.ok ? {} : validation.errors;
+
+  const reset = () => {
+    setDraft(toDraft(DEMO_PROJECT));
+    setAppliedHazards([]);
+  };
+
+  const toggleIntervention = (hazard: HazardId) =>
+    setAppliedHazards((prev) => (prev.includes(hazard) ? prev.filter((h) => h !== hazard) : [...prev, hazard]));
+
+  const location = climateDataset.locations.find((l) => l.id === draft.location);
+  const buildingType = vulnerabilityRules.buildingTypes.find((b) => b.id === draft.buildingType);
+
+  return (
+    <div className="min-h-screen">
+      <header className="bg-navy text-white">
+        <div className="mx-auto flex min-h-16 max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="size-7 text-teal-300" aria-hidden="true" />
+            <div>
+              <p className="text-lg font-bold leading-tight">ClimateShield BIM</p>
+              <p className="text-xs text-slate-300">Early climate-risk screening for federal building projects</p>
+            </div>
+          </div>
+          <span className="hidden rounded-full border border-slate-500 px-3 py-1 text-xs text-slate-200 sm:inline">
+            Proof of concept · Synthetic data
+          </span>
+        </div>
+      </header>
+
+      <div role="note" className="border-b border-amber-300 bg-amber-50 text-amber-950">
+        <p className="mx-auto flex max-w-[1360px] items-start gap-2 px-4 py-2.5 text-sm font-semibold sm:items-center sm:px-8">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
+          {DISCLAIMER}
+        </p>
+      </div>
+
+      <main className="mx-auto max-w-[1360px] px-4 py-6 sm:px-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          {/* Mobile-only summary of the inputs; the full form is collapsible below lg. */}
+          <section
+            aria-label="Project inputs summary"
+            className="rounded-lg border bg-card p-4 shadow-sm lg:hidden"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-bold">Project inputs</h2>
+              <button
+                type="button"
+                onClick={() => setInputsOpenOnMobile((o) => !o)}
+                aria-expanded={inputsOpenOnMobile}
+                aria-controls="project-form"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-white px-3 text-sm font-semibold text-navy"
+              >
+                <Pencil className="size-4" aria-hidden="true" />
+                {inputsOpenOnMobile ? "Hide inputs" : "Edit inputs"}
+              </button>
+            </div>
+            <p className="mt-2 text-sm font-semibold">{draft.projectName || "Untitled project"}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+              {[location?.name, buildingType?.label, draft.designLifespan && `${draft.designLifespan} yrs`, draft.horizon]
+                .filter(Boolean)
+                .map((chip) => (
+                  <span key={String(chip)} className="rounded bg-muted px-2 py-1 text-slate-700">
+                    {chip}
+                  </span>
+                ))}
+            </div>
+            {!validation.ok && (
+              <p className="mt-2 text-sm font-semibold text-destructive">Some inputs need attention.</p>
+            )}
+          </section>
+
+          <div
+            id="project-form"
+            className={`${inputsOpenOnMobile || !validation.ok ? "block" : "hidden"} w-full lg:block lg:max-w-[400px] lg:shrink-0`}
+          >
+            <ProjectForm draft={draft} errors={errors} onChange={setDraft} onReset={reset} />
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col gap-5">
+            <nav
+              aria-label="Results sections"
+              className="sticky top-0 z-10 -mx-4 grid grid-cols-3 gap-1.5 bg-background/95 px-4 py-2 backdrop-blur lg:hidden"
+            >
+              {[
+                ["#scores", "Scores"],
+                ["#scenarios", "Scenarios"],
+                ["#actions", "Actions"],
+              ].map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  className="flex min-h-11 items-center justify-center rounded-md border bg-white text-sm font-semibold text-navy"
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+
+            {derived ? (
+              <>
+                <div id="scores" className="scroll-mt-16">
+                  <RiskDashboard assessment={derived.assessment} />
+                </div>
+                <div id="scenarios" className="scroll-mt-16">
+                  <ScenarioChart byHorizon={derived.byHorizon} selectedHorizon={derived.assessment.input.horizon} />
+                </div>
+                <div id="actions" className="scroll-mt-16">
+                  <Recommendations
+                    recommendations={derived.recommendations}
+                    assessment={derived.assessment}
+                    scenario={derived.scenario}
+                    applied={appliedHazards}
+                    onToggle={toggleIntervention}
+                  />
+                </div>
+              </>
+            ) : (
+              <section
+                role="status"
+                aria-labelledby="pending-title"
+                className="flex flex-col items-center gap-3 rounded-lg border-2 border-dashed border-slate-300 bg-white px-6 py-14 text-center"
+              >
+                <h2 id="pending-title" className="text-lg font-bold">
+                  Complete the form to see results
+                </h2>
+                <p className="max-w-md text-sm text-muted-foreground">
+                  Scores are hidden while any input is missing or invalid. Previous results are not kept on
+                  screen, and missing inputs are never treated as zero risk.
+                </p>
+              </section>
+            )}
+
+            <AssumptionsPanel />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,315 @@
+{
+  "meta": {
+    "title": "ClimateShield BIM synthetic demonstration scenarios",
+    "status": "synthetic-demonstration",
+    "version": "0.1.0",
+    "disclaimer": "All severity and exposure values are deterministic synthetic values invented for demonstration. They are not measured, modelled or official Malaysian climate data and must not be used for engineering design or statutory approval.",
+    "potentialValidationSources": [
+      {
+        "name": "MetMalaysia",
+        "role": "Potential future source for validating rainfall, temperature, humidity and wind indices."
+      },
+      {
+        "name": "JPS/DID",
+        "role": "Potential future source for validating flood and drainage exposure."
+      },
+      {
+        "name": "NAHRIM",
+        "role": "Potential future source for validating projected climate change scenarios."
+      },
+      {
+        "name": "JKR",
+        "role": "Potential future source for validating building vulnerability categories and design review practice."
+      }
+    ],
+    "assumptions": [
+      "Severity and exposure are ordinal indices from 1 (lowest) to 5 (highest).",
+      "Exposure represents assumed site exposure and is held constant across horizons.",
+      "Severity represents assumed climate intensity at each horizon and never decreases over time in this dataset.",
+      "Future horizons are illustrative scenarios, not forecasts or projections.",
+      "A null value means data is unavailable and is shown as unavailable, never as zero risk."
+    ]
+  },
+  "hazards": [
+    {
+      "id": "extreme-rainfall",
+      "label": "Extreme rainfall",
+      "description": "Short-duration, high-intensity rainfall that can overwhelm roofs and site drainage."
+    },
+    {
+      "id": "flooding",
+      "label": "Flooding",
+      "description": "River, flash or surface-water flooding that can reach floor levels and critical equipment."
+    },
+    {
+      "id": "extreme-heat",
+      "label": "Extreme heat",
+      "description": "Prolonged high temperatures affecting occupant comfort, cooling demand and operations."
+    },
+    {
+      "id": "humidity",
+      "label": "Humidity",
+      "description": "Persistent high humidity that can drive condensation, mould and material degradation."
+    },
+    {
+      "id": "strong-winds",
+      "label": "Strong winds",
+      "description": "Gusts and squall lines that can damage roofs, fixings and facades."
+    }
+  ],
+  "horizons": [
+    {
+      "id": "2026",
+      "label": "Illustrative baseline (2026)"
+    },
+    {
+      "id": "2030",
+      "label": "2030"
+    },
+    {
+      "id": "2050",
+      "label": "2050"
+    },
+    {
+      "id": "2075",
+      "label": "2075"
+    }
+  ],
+  "locations": [
+    {
+      "id": "shah-alam",
+      "name": "Shah Alam",
+      "state": "Selangor",
+      "exposure": {
+        "extreme-rainfall": 4,
+        "flooding": 4,
+        "extreme-heat": 3,
+        "humidity": 3,
+        "strong-winds": 2
+      },
+      "severity": {
+        "2026": {
+          "extreme-rainfall": 3,
+          "flooding": 3,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 2
+        },
+        "2030": {
+          "extreme-rainfall": 3,
+          "flooding": 3,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 2
+        },
+        "2050": {
+          "extreme-rainfall": 4,
+          "flooding": 4,
+          "extreme-heat": 4,
+          "humidity": 4,
+          "strong-winds": 2
+        },
+        "2075": {
+          "extreme-rainfall": 4,
+          "flooding": 4,
+          "extreme-heat": 5,
+          "humidity": 5,
+          "strong-winds": 3
+        }
+      },
+      "provenance": "Synthetic demonstration values assigned by the project team for illustration only. Not derived from MetMalaysia, JPS/DID, NAHRIM or JKR data.",
+      "assumptions": [
+        "Urbanised river-basin setting assumed to raise flood and rainfall exposure.",
+        "Inland location assumed to moderate wind exposure."
+      ]
+    },
+    {
+      "id": "putrajaya",
+      "name": "Putrajaya",
+      "state": "Federal Territory of Putrajaya",
+      "exposure": {
+        "extreme-rainfall": 3,
+        "flooding": 2,
+        "extreme-heat": 4,
+        "humidity": 3,
+        "strong-winds": 2
+      },
+      "severity": {
+        "2026": {
+          "extreme-rainfall": 3,
+          "flooding": 2,
+          "extreme-heat": 3,
+          "humidity": 3,
+          "strong-winds": 2
+        },
+        "2030": {
+          "extreme-rainfall": 3,
+          "flooding": 2,
+          "extreme-heat": 4,
+          "humidity": 3,
+          "strong-winds": 2
+        },
+        "2050": {
+          "extreme-rainfall": 4,
+          "flooding": 3,
+          "extreme-heat": 4,
+          "humidity": 4,
+          "strong-winds": 2
+        },
+        "2075": {
+          "extreme-rainfall": 4,
+          "flooding": 3,
+          "extreme-heat": 5,
+          "humidity": 4,
+          "strong-winds": 3
+        }
+      },
+      "provenance": "Synthetic demonstration values assigned by the project team for illustration only. Not derived from MetMalaysia, JPS/DID, NAHRIM or JKR data.",
+      "assumptions": [
+        "Planned administrative centre with engineered drainage assumed to lower flood exposure.",
+        "Extensive paved and built surfaces assumed to raise heat exposure."
+      ]
+    },
+    {
+      "id": "kota-bharu",
+      "name": "Kota Bharu",
+      "state": "Kelantan",
+      "exposure": {
+        "extreme-rainfall": 4,
+        "flooding": 5,
+        "extreme-heat": 3,
+        "humidity": 4,
+        "strong-winds": 3
+      },
+      "severity": {
+        "2026": {
+          "extreme-rainfall": 4,
+          "flooding": 4,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 2
+        },
+        "2030": {
+          "extreme-rainfall": 4,
+          "flooding": 4,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 3
+        },
+        "2050": {
+          "extreme-rainfall": 5,
+          "flooding": 5,
+          "extreme-heat": 4,
+          "humidity": 4,
+          "strong-winds": 3
+        },
+        "2075": {
+          "extreme-rainfall": 5,
+          "flooding": 5,
+          "extreme-heat": 4,
+          "humidity": 5,
+          "strong-winds": 3
+        }
+      },
+      "provenance": "Synthetic demonstration values assigned by the project team for illustration only. Not derived from MetMalaysia, JPS/DID, NAHRIM or JKR data.",
+      "assumptions": [
+        "Low-lying east-coast setting assumed to have high exposure to monsoon flooding.",
+        "Northeast monsoon assumed to drive the highest rainfall severity in the dataset."
+      ]
+    },
+    {
+      "id": "johor-bahru",
+      "name": "Johor Bahru",
+      "state": "Johor",
+      "exposure": {
+        "extreme-rainfall": 3,
+        "flooding": 3,
+        "extreme-heat": 3,
+        "humidity": 4,
+        "strong-winds": 3
+      },
+      "severity": {
+        "2026": {
+          "extreme-rainfall": 3,
+          "flooding": 3,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 2
+        },
+        "2030": {
+          "extreme-rainfall": 3,
+          "flooding": 3,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 2
+        },
+        "2050": {
+          "extreme-rainfall": 4,
+          "flooding": 4,
+          "extreme-heat": 4,
+          "humidity": 5,
+          "strong-winds": 3
+        },
+        "2075": {
+          "extreme-rainfall": 4,
+          "flooding": 4,
+          "extreme-heat": 4,
+          "humidity": 5,
+          "strong-winds": 3
+        }
+      },
+      "provenance": "Synthetic demonstration values assigned by the project team for illustration only. Not derived from MetMalaysia, JPS/DID, NAHRIM or JKR data.",
+      "assumptions": [
+        "Southern coastal setting assumed to raise humidity exposure.",
+        "Mixed urban drainage conditions assumed to give moderate flood exposure."
+      ]
+    },
+    {
+      "id": "george-town",
+      "name": "George Town",
+      "state": "Pulau Pinang",
+      "exposure": {
+        "extreme-rainfall": 3,
+        "flooding": 3,
+        "extreme-heat": 3,
+        "humidity": 4,
+        "strong-winds": 4
+      },
+      "severity": {
+        "2026": {
+          "extreme-rainfall": 3,
+          "flooding": 2,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 3
+        },
+        "2030": {
+          "extreme-rainfall": 3,
+          "flooding": 2,
+          "extreme-heat": 3,
+          "humidity": 4,
+          "strong-winds": 3
+        },
+        "2050": {
+          "extreme-rainfall": 4,
+          "flooding": 3,
+          "extreme-heat": 4,
+          "humidity": 4,
+          "strong-winds": 3
+        },
+        "2075": {
+          "extreme-rainfall": 4,
+          "flooding": 3,
+          "extreme-heat": 4,
+          "humidity": 5,
+          "strong-winds": 4
+        }
+      },
+      "provenance": "Synthetic demonstration values assigned by the project team for illustration only. Not derived from MetMalaysia, JPS/DID, NAHRIM or JKR data.",
+      "assumptions": [
+        "Island and coastal setting assumed to raise strong-wind exposure.",
+        "Dense heritage urban fabric assumed to give moderate heat exposure."
+      ]
+    }
+  ]
+}
