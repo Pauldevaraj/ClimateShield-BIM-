@@ -14,6 +14,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # No known high or critical vulnerability in what ships (dev tools are
+      # left to Dependabot). Fix with an upgrade or an "overrides" entry.
+      - run: npm run audit:prod
       # typecheck → lint → test (domain + API + schema) → build. Needs no environment variables.
       - run: npm run check
       # lib/server/schema.ts must match the committed migrations in db/migrations. No database needed.

@@ -37,7 +37,19 @@ export const VALIDATION_MESSAGES = {
   designLifespan: "Select a design lifespan.",
   horizon: "Select an assessment horizon.",
   characteristic: (label: string) => `Select a value for ${label.toLowerCase()}.`,
+  /** API only (ticket 20): the form never sends fields it does not have. */
+  unknownFields: (keys: readonly string[]) => `Remove unknown field${keys.length === 1 ? "" : "s"}: ${keys.join(", ")}.`,
 } as const;
+
+/**
+ * What to do with fields the schema does not know. The form drops them (its
+ * state may carry more than the input); the API rejects them (ticket 20).
+ */
+export type UnknownFields = "drop" | "reject";
+
+export interface ValidateOptions {
+  unknownFields?: UnknownFields;
+}
 
 const asObject = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -47,7 +59,15 @@ const preprocess = <T>(fn: (value: unknown) => unknown, schema: z.ZodMiniType<T>
   z.pipe(z.transform(fn), schema);
 
 /** Builds the schema for one set of vulnerability rules (their option ids per characteristic). */
-function buildSchema(rules: VulnerabilityRules): z.ZodMiniType<ProjectInput> {
+function buildSchema(rules: VulnerabilityRules, unknownFields: UnknownFields): z.ZodMiniType<ProjectInput> {
+  const object = <T extends z.core.$ZodLooseShape>(shape: T) =>
+    unknownFields === "reject"
+      ? z.strictObject(shape, {
+          error: (issue) =>
+            issue.code === "unrecognized_keys" ? VALIDATION_MESSAGES.unknownFields(issue.keys) : undefined,
+        })
+      : z.object(shape);
+
   const characteristicShape = Object.fromEntries(
     CHARACTERISTIC_IDS.map((id) => {
       const def = rules.characteristics.find((c) => c.id === id);
@@ -60,7 +80,7 @@ function buildSchema(rules: VulnerabilityRules): z.ZodMiniType<ProjectInput> {
 
   return preprocess(
     asObject,
-    z.object({
+    object({
       // Trimmed before checking; anything but a string counts as empty.
       projectName: preprocess(
         (v) => (typeof v === "string" ? v.trim() : ""),
@@ -79,20 +99,26 @@ function buildSchema(rules: VulnerabilityRules): z.ZodMiniType<ProjectInput> {
         z.literal(DESIGN_LIFESPANS, { error: VALIDATION_MESSAGES.designLifespan }),
       ),
       horizon: z.enum(HORIZONS, { error: VALIDATION_MESSAGES.horizon }),
-      characteristics: preprocess(asObject, z.object(characteristicShape)),
+      characteristics: preprocess(asObject, object(characteristicShape)),
     }),
   ) as z.ZodMiniType<ProjectInput>;
 }
 
 // The form validates on every keystroke; build each rules object's schema once.
-const schemas = new WeakMap<VulnerabilityRules, z.ZodMiniType<ProjectInput>>();
+const schemas: Record<UnknownFields, WeakMap<VulnerabilityRules, z.ZodMiniType<ProjectInput>>> = {
+  drop: new WeakMap(),
+  reject: new WeakMap(),
+};
 
 /** The Zod schema for project input, checked against `rules`. */
-export function projectInputSchema(rules: VulnerabilityRules): z.ZodMiniType<ProjectInput> {
-  let schema = schemas.get(rules);
+export function projectInputSchema(
+  rules: VulnerabilityRules,
+  unknownFields: UnknownFields = "drop",
+): z.ZodMiniType<ProjectInput> {
+  let schema = schemas[unknownFields].get(rules);
   if (!schema) {
-    schema = buildSchema(rules);
-    schemas.set(rules, schema);
+    schema = buildSchema(rules, unknownFields);
+    schemas[unknownFields].set(rules, schema);
   }
   return schema;
 }
@@ -115,8 +141,12 @@ function toValidationErrors(issues: readonly z.core.$ZodIssue[]): ValidationErro
  * Validates untrusted project input. Never throws. Returns the typed input,
  * with the name trimmed and the lifespan as a number, or a message per field.
  */
-export function validateProjectInput(raw: unknown, rules: VulnerabilityRules): ValidationResult {
-  const result = projectInputSchema(rules).safeParse(raw);
+export function validateProjectInput(
+  raw: unknown,
+  rules: VulnerabilityRules,
+  { unknownFields = "drop" }: ValidateOptions = {},
+): ValidationResult {
+  const result = projectInputSchema(rules, unknownFields).safeParse(raw);
   if (result.success) {
     const { characteristics, ...rest } = result.data;
     // Only the known characteristics, in a fixed order.

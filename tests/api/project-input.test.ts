@@ -23,9 +23,23 @@ const post = (body: unknown) =>
 
 afterEach(() => getLiveDataset.mockReset());
 
+// The form drops unknown fields; the API rejects them (ticket 20).
+const DROPPED_BY_FORM = "unknown extra fields (dropped)";
+
 describe("readProjectInput (server use)", () => {
-  it.each(VALID_CASES)("accepts $name", async ({ raw, value }) => {
-    expect(await readProjectInput(post(raw), vulnerabilityRules)).toEqual({ ok: true, value });
+  it.each(VALID_CASES.filter((c) => c.name !== DROPPED_BY_FORM))("accepts $name", async ({ raw, value }) => {
+    expect(await readProjectInput(post(raw), vulnerabilityRules)).toEqual({ ok: true, value, body: raw });
+  });
+
+  it("rejects unknown fields that the form would drop, with 422 and nothing else read", async () => {
+    const { raw } = VALID_CASES.find((c) => c.name === DROPPED_BY_FORM)!;
+    const result = await readProjectInput(post(raw), vulnerabilityRules);
+    if (result.ok) throw new Error("expected 422");
+    expect(result.response.status).toBe(422);
+    expect((await result.response.json()).error.fields).toEqual({
+      input: "Remove unknown field: admin.",
+      characteristics: "Remove unknown field: colour.",
+    });
   });
 
   it.each(INVALID_CASES)("answers $name with 422 and the form's messages", async ({ raw, errors }) => {
@@ -46,16 +60,37 @@ describe("readProjectInput (server use)", () => {
     expect((await result.response.json()).error.code).toBe("bad_request");
   });
 
-  it("answers a JSON body that is not an object with 422 for every field", async () => {
+  it("answers a JSON body that is not an object with 400", async () => {
     const result = await readProjectInput(post([1, 2]), vulnerabilityRules);
-    if (result.ok) throw new Error("expected 422");
-    expect(Object.keys((await result.response.json()).error.fields)).toHaveLength(10);
+    if (result.ok) throw new Error("expected 400");
+    expect(result.response.status).toBe(400);
   });
 
-  it("can read the input from part of the body", async () => {
+  it("answers an oversized body with 413", async () => {
+    const { raw } = VALID_CASES[0];
+    const result = await readProjectInput(post({ ...(raw as object), projectName: "x".repeat(20_000) }), vulnerabilityRules);
+    if (result.ok) throw new Error("expected 413");
+    expect(result.response.status).toBe(413);
+  });
+
+  it("can read the input from part of the body and returns the whole body", async () => {
     const { raw, value } = VALID_CASES[0];
-    const result = await readProjectInput(post({ input: raw, appliedHazards: [] }), vulnerabilityRules, (b) => b.input);
-    expect(result).toEqual({ ok: true, value });
+    const body = { input: raw, appliedHazards: [] };
+    const result = await readProjectInput(post(body), vulnerabilityRules, {
+      pick: (b) => b.input,
+      allowedFields: ["input", "appliedHazards"],
+    });
+    expect(result).toEqual({ ok: true, value, body });
+  });
+
+  it("rejects an unknown top-level field next to the input with 400", async () => {
+    const { raw } = VALID_CASES[0];
+    const result = await readProjectInput(post({ input: raw, isAdmin: true }), vulnerabilityRules, {
+      pick: (b) => b.input,
+      allowedFields: ["input", "appliedHazards"],
+    });
+    if (result.ok) throw new Error("expected 400");
+    expect(result.response.status).toBe(400);
   });
 });
 

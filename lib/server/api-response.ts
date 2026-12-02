@@ -10,8 +10,11 @@
 
 export type ApiErrorCode =
   | "bad_request"
+  | "forbidden"
   | "not_found"
   | "method_not_allowed"
+  | "payload_too_large"
+  | "unsupported_media_type"
   | "validation_failed"
   | "internal_error"
   | "service_unavailable";
