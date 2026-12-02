@@ -1,8 +1,11 @@
 # ClimateShield BIM — Architecture
 
-**Scope:** MVP proof of concept described in [`PROJECT_BRIEF.md`](./PROJECT_BRIEF.md)
-**Target:** January 2027 demonstration
-**Status of this document:** describes the intended architecture and maps it onto the code currently in the repository (see [§13 Implementation status](#13-implementation-status)).
+**Scope:** MVP proof of concept described in [`PROJECT_BRIEF.md`](./PROJECT_BRIEF.md), plus the post-MVP backend in [`tickets/`](./tickets/README.md)
+**Target:** January 2027 demonstration (MVP); post-MVP backend after approval (§16)
+**Status of this document:** describes two things:
+
+1. **The MVP as built.** Sections without a *Post-MVP* label describe the code in the repository today and what runs in production (see [§13 Implementation status](#13-implementation-status)).
+2. **The post-MVP target architecture.** Subsections labelled **Post-MVP** describe the backend, database and features planned in [`tickets/`](./tickets/README.md) (GitHub issues #3–#23). Decisions D12–D14 (§14) govern them. None of it is built yet, and it must not merge to `main` until the approval and demo freeze in [§16](#16-post-mvp-approval-and-rollout) are recorded.
 
 > Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.
 
@@ -16,13 +19,28 @@ The architecture exists to serve one outcome from the brief: *show, in under thr
 | --- | --- |
 | Transparent, explainable calculations | Scoring lives in **pure TypeScript functions** with no hidden state; every result carries its three inputs so the UI can show the working. |
 | Deterministic synthetic data | Data is **static JSON in the repo**, versioned with the code, validated at load. No randomness, no network. |
-| No database, auth, paid API or backend | The app is a **single statically rendered page**; all computation runs in the browser. |
+| No database, auth, paid API or backend *(MVP only; superseded post-MVP by D12–D14)* | The app is a **single statically rendered page**; all computation runs in the browser. |
 | Missing data ≠ zero risk | Results are a **discriminated union** (`available` / `unavailable`); there is no numeric value for "missing". |
 | Don't count a characteristic twice | **One hazard → one characteristic** mapping, enforced by a data validator. |
 | Interventions must not alter climate assumptions | Before/after comparison re-runs the **same engine with only the characteristics changed**. |
 | Reliable demo, minimal scope | Small module count, no state library, no routing, no server actions. |
 
 Explicitly **not** in the architecture (brief §10): IFC/BIM upload, 3D viewers, GIS, live weather APIs, forecasting models, AI/ML, accounts, databases, PDF export, compliance automation.
+
+### 1.1 Post-MVP drivers
+
+The post-MVP phase adds saving, accounts and selected features while keeping every MVP rule above. New drivers and their consequences:
+
+| Driver | Architectural consequence |
+| --- | --- |
+| Save and reopen projects | Postgres database with versioned datasets, projects and stored assessment snapshots (§6.4, §8.4). |
+| Keep the demo instant and offline-capable | **Hybrid calculation (D12):** live results still run in the browser; the server runs the same engine only on save. |
+| Results must be traceable to the data used | Every stored assessment records its dataset version; exactly one version is live (D13). |
+| Bad data must never reach users | Datasets are validated by the existing parsers **at import** instead of at build (D13). |
+| Public API on a government-facing service | Rate limits, size limits, unguessable ids, security headers (D14, §12.3). |
+| Personal data from accounts | Malaysia PDPA 2010: privacy notice, minimal data, retention and deletion (ticket #15). |
+
+Brought into scope post-MVP, each with its own ticket: accounts (#15), project list (#16), IFC/BIM upload of the five attributes (#17), PDF export (#18), a map location picker for the existing five locations (#19). **Still out of scope:** 3D viewers, digital twins, nationwide GIS, live weather APIs, scientific forecasting, AI/ML, compliance automation, enterprise workflows.
 
 ---
 
@@ -43,6 +61,30 @@ flowchart LR
 ```
 
 There are no runtime external dependencies. After the initial page load the app works entirely offline in the browser.
+
+### 2.1 Post-MVP system context
+
+```mermaid
+flowchart LR
+  user["Planner / architect / engineer<br/>(KKR, JKR, design team)"]
+  subgraph vercel["Vercel"]
+    page["Static page<br/>(live engine in browser)"]
+    api["API route handlers<br/>/api/v1/*"]
+  end
+  db[("Hosted Postgres (e.g. Neon)<br/>prod / dev / per-preview branches")]
+  auth["Auth provider<br/>(ticket #15)"]
+  mon["Error monitoring and<br/>uptime checks (#23)"]
+  gh["GitHub<br/>source of truth + CI"]
+
+  user -- "browser" --> page
+  page -- "reference data, save, load" --> api
+  api --> db
+  api -. "#15" .-> auth
+  api & page --> mon
+  gh -- "push → CI → migrate → deploy" --> vercel
+```
+
+Runtime dependencies become the API and the database. The page still works without them for live results: reference data falls back to a snapshot bundled at build time (§10.3), and only saving and loading need the network. Hosting region for the database is an open decision (§16) because KKR/JKR may require Malaysian or approved hosting.
 
 ---
 
@@ -91,6 +133,42 @@ flowchart TB
 
 **Dependency injection by argument.** Engine functions take the dataset and rule objects as parameters (`assessProject(input, dataset, rules)`) instead of importing them. That keeps them pure, lets tests pass small hand-built fixtures (including deliberately broken ones), and means a future data source only has to produce objects of the same type.
 
+### 3.1 Post-MVP layers
+
+The domain layer does not change. It is shared: the browser runs it for live results and the server runs it on save. What changes is where the data comes from and the new API layer.
+
+```mermaid
+flowchart TB
+  subgraph UI["Presentation — app/, components/"]
+    app2["ClimateShieldApp + Save / Load"]
+  end
+  subgraph CLIENTDATA["Browser data access — lib/reference-data.ts"]
+    ref["fetch /api/v1/reference-data<br/>fallback: bundled snapshot"]
+  end
+  subgraph APIL["API — app/api/v1/*  (server only)"]
+    routes["health · reference-data · projects<br/>validation · rate limits · auth"]
+  end
+  subgraph DOMAIN2["Domain — lib/  (unchanged, shared)"]
+    eng2["risk-engine.ts · recommendations.ts<br/>schema.ts (shared validation)"]
+  end
+  subgraph REPO["Server data access — lib/server/*"]
+    repos["db client · repositories<br/>dataset versions · projects · assessments"]
+  end
+  pg[("Postgres")]
+  json["data/*.json<br/>(import source only)"]
+
+  UI --> DOMAIN2
+  UI --> CLIENTDATA
+  CLIENTDATA --> APIL
+  UI -- "save / load" --> APIL
+  APIL --> DOMAIN2
+  APIL --> REPO
+  REPO --> pg
+  json -- "npm run db:import (validated)" --> pg
+```
+
+Rules carried over: dependencies still point downwards, the domain layer never imports React **or** server code, and engine functions still receive data as arguments, so the browser and the server feed them the same typed objects from different sources.
+
 ---
 
 ## 4. Module map
@@ -119,6 +197,26 @@ flowchart TB
 | `tests/*.test.ts` | Test | Vitest unit tests for the domain and data layers. |
 
 `vulnerability-rules.json` is an addition to the brief's suggested structure (§7). The brief requires vulnerability mappings to be stored separately from both climate data and intervention rules (§4), so it gets its own file.
+
+### 4.1 Post-MVP module additions
+
+Planned modules. Paths are indicative and may change in implementation; the ticket is the source of detail.
+
+| Path | Layer | Responsibility | Ticket |
+| --- | --- | --- | --- |
+| `app/api/v1/health/route.ts` | API | Status, app version, live dataset version, database connectivity | #3, #4 |
+| `app/api/v1/reference-data/route.ts` | API | Live (or requested) dataset version for the browser | #21 |
+| `app/api/v1/projects/route.ts`, `[id]/route.ts` | API | Create, read, update, delete projects; save runs the engine and stores the snapshot | #9 |
+| `middleware.ts`, `lib/server/rate-limit.ts` | API | Security headers, rate and size limits | #22 |
+| `lib/server/config.ts` | Server | Typed environment variables, fail fast | #3 |
+| `lib/server/db.ts`, `lib/server/repositories/*` | Server data access | Database client; read/write dataset versions, projects, assessments | #4, #5, #6 |
+| `db/migrations/*` | Data | Expand/contract schema migrations | #5 |
+| `scripts/db-import.ts`, `scripts/db-promote.ts` | Data | Validate and import datasets; mark one version live | #6 |
+| `lib/schema.ts` | Domain | Shared input validation (replaces `validateProjectInput` internals; same error shape) | #7 |
+| `lib/reference-data.ts` | Browser data access | Load reference data; fall back to the bundled snapshot | #21 |
+| `tests/api/*` | Test | Integration, contract and parity tests | #8 |
+
+`lib/data.ts` keeps its parsers (used by the import script and to build the bundled snapshot). Components stop importing `data/*.json` directly and read reference data instead.
 
 ---
 
@@ -233,6 +331,64 @@ The JSON files are imported statically, so they're bundled into the page with no
 
 The page is prerendered during `next build`, which loads these modules, so **a malformed data edit fails the build and CI** before it can be deployed.
 
+### 6.4 Database (post-MVP)
+
+```mermaid
+erDiagram
+  DATASET_VERSIONS ||--|{ LOCATIONS : contains
+  DATASET_VERSIONS ||--|{ CLIMATE_VALUES : contains
+  DATASET_VERSIONS ||--|{ VULNERABILITY_RULES : contains
+  DATASET_VERSIONS ||--|{ INTERVENTION_RULES : contains
+  DATASET_VERSIONS ||--|{ RISK_BANDS : contains
+  LOCATIONS ||--|{ CLIMATE_VALUES : "hazard x horizon"
+  USERS |o--o{ PROJECTS : owns
+  PROJECTS ||--|{ ASSESSMENTS : "one per save"
+  DATASET_VERSIONS ||--o{ ASSESSMENTS : "assessed with"
+
+  DATASET_VERSIONS {
+    string version
+    string status
+    string checksum
+    bool is_live
+    timestamp imported_at
+  }
+  LOCATIONS {
+    string id
+    string label
+    float latitude
+    float longitude
+  }
+  CLIMATE_VALUES {
+    string hazard
+    string horizon
+    int severity_nullable
+    int exposure_nullable
+    string provenance
+  }
+  PROJECTS {
+    uuid id
+    string name
+    json input
+    json applied_hazards
+    uuid owner_nullable
+    string edit_token_hash
+  }
+  ASSESSMENTS {
+    uuid id
+    json input_snapshot
+    json result_snapshot
+    timestamp created_at
+  }
+```
+
+- **Datasets are versioned and one version is live (D13).** `npm run db:import` runs the §6.3 parsers before writing; invalid data is rejected and nothing is written. `npm run db:promote <version>` makes one version live. New saves and the reference-data API use the live version; stored assessments keep theirs.
+- **Validation moves from build to import.** The §6.3 checks, including the `synthetic-demonstration` guard and the double-counting guard, still run; they now gate the import rather than the build. The bundled offline snapshot (§10.3) is still validated at build.
+- **`NULL` is the only missing value**, end to end: columns are nullable with no default, and a `NULL` reaches the engine as `null` and comes out `unavailable`.
+- **Enumerations** are constrained in the schema to match `lib/types.ts`.
+- **Moved into data:** location coordinates (for the map, #19) and `RISK_BANDS` (still provisional, §15).
+- **Snapshots** store the full result (assessment, scenario sweep, intervention comparison) so a saved project, explanation or PDF never needs recalculating to be shown.
+- **Migrations are expand/contract** so the previous app version still works against the new schema (§12.3).
+
 ---
 
 ## 7. Risk methodology as implemented
@@ -342,6 +498,35 @@ Applied interventions stay on when other inputs change, and the comparison is re
 
 `validateProjectInput(raw: unknown)` is the **only** way from untrusted UI state into the domain. It never throws, returns a per-field error map, coerces design lifespan from string to number, trims and length-limits the project name, and checks every enum and characteristic option against the loaded rules. Inside the boundary, functions accept only `ProjectInput` and can rely on its types. `calculateScore` and `scoreToBand` still throw `RangeError` on impossible values as a last check.
 
+**Post-MVP:** the same rules move into a shared schema (`lib/schema.ts`, #7) used by the form and by every API endpoint, so the server cannot accept what the form rejects. Characteristic options are checked against the live dataset version. The API answers invalid input with `422` and the same per-field error map.
+
+### 8.4 Save and load path (post-MVP)
+
+Editing is unchanged: `draft` and `appliedHazards` stay in `ClimateShieldApp`, and every result is derived in the browser with no network request (D10, D12). Three values are added to state: the saved `projectId`, the `datasetVersion` in use, and (for anonymous saves) an `editToken`.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant App as ClimateShieldApp (browser)
+  participant API as /api/v1/projects
+  participant Eng as lib/ engine (server)
+  participant DB as Postgres
+  U->>App: edit inputs, toggle interventions
+  App->>App: validate + assess locally (no network)
+  U->>App: Save
+  App->>API: POST { input, appliedHazards }
+  API->>API: rate limit, size limit, shared schema → 422 on error
+  API->>DB: load live dataset version
+  API->>Eng: assessProject · assessAcrossHorizons · compareInterventions
+  API->>DB: insert project + assessment snapshot (one transaction)
+  API-->>App: { projectId, datasetVersion, snapshot, editToken? }
+  App-->>U: "Saved" + shareable link
+```
+
+- **Loading** a project shows its stored snapshot. If its dataset version is not the live one, the screen says so and offers to recalculate with the live version.
+- **Offline:** live results keep working from the bundled snapshot; Save is disabled with an explanation.
+- **Parity:** the stored snapshot must equal what the browser computed for the same input and dataset version (tested in #8).
+
 ---
 
 ## 9. Interventions and before/after comparison
@@ -409,6 +594,8 @@ Rules:
 
 `layout.tsx` and `page.tsx` are server components and the page is statically prerendered. `ClimateShieldApp` and its children are client components. The JSON is small (a few KB), so bundling it to the client is cheaper and simpler than any data-fetching layer.
 
+**Post-MVP:** the page itself stays statically prerendered; only `/api/v1/*` runs on the server. On load the browser fetches `GET /api/v1/reference-data` (the live dataset: options, labels, coordinates, rules, bands, climate values with nulls, provenance, assumptions, disclaimer). Responses are cached per version. If the request fails, the app uses a snapshot of the live version bundled at build time and shows which version it is using. The assumptions panel and the persistent notice read from this reference data, so the §10.2 rule that text and data cannot drift apart still holds.
+
 ---
 
 ## 11. Quality architecture
@@ -430,6 +617,17 @@ A single command runs the whole gate:
 npm run check   # typecheck → lint → test → build
 ```
 
+**Post-MVP additions** (#8, #22). The unit tests above stay and keep running without a database.
+
+| Level | Tool | What is covered |
+| --- | --- | --- |
+| API integration | Vitest against a throwaway database branch created per CI run | Every endpoint; save → load round trip; 422 errors; nothing written on invalid input |
+| Contract | OpenAPI (or typed schema) checked against real responses | Response shapes the screens rely on; no 0 score for missing data anywhere |
+| Parity | Vitest | Stored snapshot equals `assessProject`, `assessAcrossHorizons` and `compareInterventions` run in the browser, for all locations × building types × horizons |
+| Data import | Vitest | Import round-trips to objects equal to today's `lib/data.ts` output; invalid datasets rejected; nulls preserved |
+| Security | Vitest + preview checks | Rate limits (429), size limits (413), edit-token enforcement, security headers |
+| Demo | Manual, §12.2 | Walkthrough still passes, including with the network disconnected after load |
+
 ### 11.2 Acceptance-criteria traceability
 
 | Brief §8 criterion | Where it is satisfied |
@@ -444,6 +642,8 @@ npm run check   # typecheck → lint → test → build
 | Tests cover boundaries, missing data, aggregation, interventions | `tests/*.test.ts` |
 | Typecheck, lint, tests, build pass | `npm run check`, CI on push and PR |
 | Runs on Vercel, desktop and mobile | Static Next.js deploy; responsive layout |
+
+**Post-MVP:** every criterion above must still hold. The screen tickets (#9–#14) repeat them as acceptance criteria, and the parity tests prove the server gives the same results as the browser. New requirements are traced in each ticket's acceptance criteria (see [`tickets/README.md`](./tickets/README.md)).
 
 ---
 
@@ -476,6 +676,28 @@ flowchart LR
 5. Apply the top-ranked intervention and show the before/after table and residual band, with severity and exposure unchanged.
 6. Point out the persistent notice and the assumptions panel. Press **Reset**.
 
+### 12.3 Post-MVP pipeline, rollback and operations
+
+```mermaid
+flowchart LR
+  push["git push (feature branch)"] --> pr["Pull request"]
+  pr --> ci["CI: npm ci → npm run check<br/>+ API tests on throwaway DB branch"]
+  pr --> preview["Vercel preview<br/>+ own DB branch, migrated"]
+  ci & preview --> review["Review"]
+  review --> main["merge → main"]
+  main --> mig["Run migrations (production)"]
+  mig --> prod["Vercel production deployment"]
+```
+
+- **Configuration:** the "no environment variables, no secrets" rule in §12.1 no longer holds. Database connection strings and auth secrets live in Vercel environment variables; the database API key for CI lives in GitHub Actions secrets; local developers use a gitignored `.env.local`. Nothing secret is committed (#4).
+- **Migrations** run before the new version takes traffic and follow expand/contract, so the previous deployment still works against the new schema (#5, #23).
+- **Rollback:** §12.1's "data and code are versioned together, so every deployment is self-consistent" is replaced by a three-part runbook (#23):
+  1. App: promote the previous Vercel deployment (safe because of expand/contract).
+  2. Data: promote the previous dataset version (`npm run db:promote`).
+  3. Database: point-in-time restore, last resort.
+- **Monitoring:** structured logs with a request id, error monitoring for API and browser with personal data scrubbed, uptime check on `/api/v1/health`, alerts on downtime or spikes in 5xx/429 (#23).
+- **Security baseline:** same-origin only, Content-Security-Policy, HSTS and related headers, rate and body-size limits, no stack traces in errors, dependency audit and secret scanning in CI (#22).
+
 ---
 
 ## 13. Implementation status
@@ -490,6 +712,8 @@ flowchart LR
 | `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
 | Vercel project | Connect the GitHub repository in Vercel (§12.1) |
 
+**Post-MVP backlog.** Not started. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
+
 **Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 
 ---
@@ -498,8 +722,8 @@ flowchart LR
 
 | # | Decision | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
-| D1 | Client-side computation in one static page | API routes, server actions | The brief forbids a backend. Pure functions are instant and work offline during a demo. |
-| D2 | JSON validated at module load, failing the build | Zod schemas; no validation | Keeps dependencies to zero while catching bad data before deployment. Zod could replace the hand-written checks later without changing the API. |
+| D1 | Client-side computation in one static page | API routes, server actions | The brief forbids a backend. Pure functions are instant and work offline during a demo. **Post-MVP: superseded by D12** (live computation stays client-side; an API is added for saving). |
+| D2 | JSON validated at module load, failing the build | Zod schemas; no validation | Keeps dependencies to zero while catching bad data before deployment. Zod could replace the hand-written checks later without changing the API. **Post-MVP: amended by D13** (same checks gate the database import; input validation moves to a shared Zod schema, #7). |
 | D3 | Engine takes data as arguments | Engine imports data directly | Purity, testability with fixtures, and an easy swap to validated real data later. |
 | D4 | One characteristic per hazard, enforced in data validation | Weighted multi-characteristic vulnerability | Directly meets "avoid counting the same characteristic twice". Easiest to explain. |
 | D5 | Building-type criticality as +0/+1 inside vulnerability, clamped | Separate multiplier; ignore building type | Keeps the brief's three-factor formula intact while letting building type matter. Rationale is stored in data. |
@@ -509,14 +733,53 @@ flowchart LR
 | D9 | Local `useState`/`useMemo`, all results derived | Redux, Zustand, context | One page with two state values. Derived data can't go stale. |
 | D10 | Live recalculation, no submit button | Submit-then-show | Faster demo. Validation still blocks results until inputs are valid. |
 | D11 | Separate `vulnerability-rules.json` | Fold into climate or intervention file | The brief requires vulnerability mappings to be stored separately. |
+| D12 | **Post-MVP. Hybrid calculation:** live results in the browser; the server runs the same `lib/` engine only on save and stores the snapshot | All calculation on the server per change; calculation only in the browser and trust its result | Keeps D10 and the offline demo, avoids a database write and a network/cold-start delay per keystroke, and still gives a trusted stored result. One engine, two callers, proven equal by parity tests. |
+| D13 | **Post-MVP. Datasets in Postgres, versioned, one live version; bundled snapshot as offline fallback.** Validation gates import instead of build | Keep JSON in the repo; load JSON at runtime from storage | Saved results must be traceable to the data used; data can be corrected or validated (§15) without a code release; rollback of data is a promotion, not a deploy. |
+| D14 | **Post-MVP. Persistence and identity:** UUID project ids; anonymous saves (read by link, edit with a secret token) until accounts ship (#15), then sign-in required to save; rate and size limits on all endpoints | Require accounts from day one; sequential ids | Lets saving ship before accounts without exposing other users' projects; guessing or enumerating projects is impractical. |
 
 ---
 
 ## 15. Evolution path (post-MVP, requires approval)
 
-The structure leaves room to grow, but none of this is in scope:
+The structure leaves room to grow. The post-MVP backlog (§16, [`tickets/`](./tickets/README.md)) now covers part of this list: BIM attributes from models (#17) and moving bands into data (#6). Validated data and more locations or hazards are **not** ticketed; they need stakeholder input first.
 
 - **Validated data.** Replace the synthetic JSON with values reviewed against MetMalaysia, JPS/DID, NAHRIM and JKR, using the same types and loader. `meta.status` and provenance fields would change to say so.
 - **More locations or hazards.** Add entries to the enumerations and JSON. The validators enforce completeness.
 - **BIM attributes from models.** An IFC parser could produce the same `BuildingCharacteristics` object that the form produces today. The engine doesn't change.
 - **Stakeholder-tuned bands and aggregation.** Move `RISK_BANDS` into JSON once thresholds are reviewed.
+
+---
+
+## 16. Post-MVP approval and rollout
+
+The brief says not to expand scope without approval. Post-MVP work (D12–D14, tickets #3–#23) starts only when this section is completed. Tracked in ticket #20.
+
+### 16.1 Approval
+
+| Item | Value |
+| --- | --- |
+| Approved by | *Pending* |
+| Role | *Pending* |
+| Date | *Pending* |
+| Scope approved | *Pending* (all 21 tickets, or foundation and screens #3–#14 and #21–#23 only) |
+
+### 16.2 Protecting the January 2027 demo
+
+Before any backend code merges to `main`, one of these must be in place (decision pending):
+
+- **Option A (recommended): demo freeze.** Tag the current MVP commit (e.g. `demo-2027-01`) and deploy the demo from that tag. Backend work merges to `main` normally.
+- **Option B: feature flag.** Backend features merge to `main` behind a flag that is off in production until after the demo.
+
+Either way, the §12.2 walkthrough must pass on the demo deployment, including offline.
+
+### 16.3 Open decisions
+
+| Decision | Options | Ticket |
+| --- | --- | --- |
+| Database hosting region | Region closest to Malaysia (e.g. Singapore) vs. a Malaysian or government-approved host if KKR/JKR require it | #4, #15 |
+| Database provider | Neon (recommended: Vercel integration, branching) or another hosted Postgres | #4 |
+| ORM / query layer | Drizzle or Prisma | #4 |
+| Auth provider | Neon Auth, Auth.js or Clerk | #15 |
+| Rate limiting | Vercel Firewall rules or Upstash | #22 |
+| Error monitoring | Sentry or Vercel's built-in tools | #23 |
+| Data retention period | To agree with stakeholders under PDPA | #15 |

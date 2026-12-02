@@ -18,6 +18,8 @@ Build a small, functional web application demonstrating how early climate-risk s
 - GitHub for source control; Vercel for deployment.
 - No database, authentication, paid API or separate backend.
 
+> **Note (added December 2026):** this constraint, and §10 below, apply to the MVP and the January 2027 demonstration. A post-MVP backend is proposed in [`architecture.md`](./architecture.md) (decisions D12–D14) and [`tickets/`](./tickets/README.md), and needs separate approval (architecture §16) before work starts.
+
 ## 3. MVP scope and user journey
 
 Build a single responsive page with an input form and results dashboard.
@@ -130,6 +132,8 @@ Document local setup (`npm install`, `npm run dev`), testing and build commands 
 ## 10. Explicitly out of scope
 
 Actual IFC/BIM uploads, 3D viewers, digital twins, nationwide GIS, live weather APIs, scientific climate forecasting, AI/ML, user accounts, databases, PDF exports, automated compliance checks and enterprise workflows.
+
+> **Note:** out of scope for the MVP. User accounts, databases, PDF export, IFC upload of the five building attributes and a map location picker are proposed post-MVP, subject to approval (architecture §1.1 and §16).
 
 ## 11. Success and limitations
 
