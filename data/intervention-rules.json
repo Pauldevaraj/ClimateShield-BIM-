@@ -1,0 +1,85 @@
+{
+  "version": "0.1.0",
+  "rules": [
+    {
+      "id": "rainfall-drainage-review",
+      "hazard": "extreme-rainfall",
+      "characteristic": "drainageAdequacy",
+      "title": "Review roof drainage and stormwater capacity",
+      "description": "Ask the design team to review roof gutters, downpipes, overflow paths and site stormwater capacity against the assumed future rainfall intensity.",
+      "rationale": "Drainage adequacy is the building characteristic linked to extreme rainfall vulnerability.",
+      "upgrade": {
+        "inadequate": "limited",
+        "limited": "typical",
+        "typical": "enhanced",
+        "enhanced": "robust",
+        "robust": "robust"
+      },
+      "assumption": "Assumes the reviewed design moves up one documented category. This is an illustrative assumption, not a verified performance outcome or engineering specification."
+    },
+    {
+      "id": "flood-elevation-review",
+      "hazard": "flooding",
+      "characteristic": "floorElevation",
+      "title": "Review floor elevation and critical equipment placement",
+      "description": "Ask the design team to review the ground floor level and the location of electrical, mechanical and other critical equipment relative to the assumed flood level.",
+      "rationale": "Floor elevation relative to the assumed flood level is the building characteristic linked to flooding vulnerability.",
+      "upgrade": {
+        "below": "at",
+        "at": "slightly-above",
+        "slightly-above": "above",
+        "above": "well-above",
+        "well-above": "well-above"
+      },
+      "assumption": "Assumes the reviewed design moves up one documented category. This is an illustrative assumption, not a verified performance outcome or engineering specification."
+    },
+    {
+      "id": "heat-envelope-review",
+      "hazard": "extreme-heat",
+      "characteristic": "thermalEnvelope",
+      "title": "Review shading, insulation and passive cooling",
+      "description": "Ask the design team to review external shading, roof and wall insulation, glazing and natural ventilation strategies.",
+      "rationale": "Thermal envelope performance is the building characteristic linked to extreme heat vulnerability.",
+      "upgrade": {
+        "poor": "below-typical",
+        "below-typical": "typical",
+        "typical": "enhanced",
+        "enhanced": "high",
+        "high": "high"
+      },
+      "assumption": "Assumes the reviewed design moves up one documented category. This is an illustrative assumption, not a verified performance outcome or engineering specification."
+    },
+    {
+      "id": "humidity-moisture-review",
+      "hazard": "humidity",
+      "characteristic": "moistureResistance",
+      "title": "Review moisture-resistant materials and ventilation",
+      "description": "Ask the design team to review material selection, vapour control, detailing at junctions and ventilation of humid spaces.",
+      "rationale": "Moisture resistance is the building characteristic linked to humidity vulnerability.",
+      "upgrade": {
+        "poor": "below-typical",
+        "below-typical": "typical",
+        "typical": "enhanced",
+        "enhanced": "high",
+        "high": "high"
+      },
+      "assumption": "Assumes the reviewed design moves up one documented category. This is an illustrative assumption, not a verified performance outcome or engineering specification."
+    },
+    {
+      "id": "wind-roof-review",
+      "hazard": "strong-winds",
+      "characteristic": "roofWindResistance",
+      "title": "Review roof fixings and facade resistance",
+      "description": "Ask the design team to review roof sheeting fixings, edge and corner zones, and facade panel attachment.",
+      "rationale": "Roof and wind resistance is the building characteristic linked to strong-wind vulnerability.",
+      "upgrade": {
+        "poor": "below-typical",
+        "below-typical": "typical",
+        "typical": "enhanced",
+        "enhanced": "high",
+        "high": "high"
+      },
+      "assumption": "Assumes the reviewed design moves up one documented category. This is an illustrative assumption, not a verified performance outcome or engineering specification."
+    }
+  ]
+}
