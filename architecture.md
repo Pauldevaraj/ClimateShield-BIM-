@@ -213,7 +213,7 @@ Planned modules. Paths are indicative and may change in implementation; the tick
 | `middleware.ts`, `lib/server/rate-limit.ts` | API | Security headers, rate and size limits | #22 |
 | `lib/server/config.ts` | Server | Typed environment variables, fail fast | #3 |
 | `lib/server/db.ts`, `lib/server/repositories/*` | Server data access | Database client; read/write dataset versions, projects, assessments | #4, #5, #6 |
-| `db/migrations/*` | Data | Expand/contract schema migrations | #5 |
+| `lib/server/schema.ts`, `db/migrations/*`, `scripts/db-migrate.ts` | Data | Drizzle schema, generated expand/contract migrations, migration runner | #5 |
 | `scripts/db-import.ts`, `scripts/db-promote.ts` | Data | Validate and import datasets; mark one version live | #6 |
 | `lib/schema.ts` | Domain | Shared input validation (replaces `validateProjectInput` internals; same error shape) | #7 |
 | `lib/reference-data.ts` | Browser data access | Load reference data; fall back to the bundled snapshot | #21 |
@@ -336,53 +336,145 @@ The page is prerendered during `next build`, which loads these modules, so **a m
 
 ### 6.4 Database (post-MVP)
 
+Implemented in ticket 03 ([`lib/server/schema.ts`](./lib/server/schema.ts), migration `db/migrations/0000_initial_schema.sql`). Every dataset table is keyed by `(dataset_version_id, …)`, so each imported version is a complete, self-contained copy and old versions stay readable for the assessments that used them.
+
 ```mermaid
 erDiagram
-  DATASET_VERSIONS ||--|{ LOCATIONS : contains
-  DATASET_VERSIONS ||--|{ CLIMATE_VALUES : contains
-  DATASET_VERSIONS ||--|{ VULNERABILITY_RULES : contains
-  DATASET_VERSIONS ||--|{ INTERVENTION_RULES : contains
-  DATASET_VERSIONS ||--|{ RISK_BANDS : contains
-  LOCATIONS ||--|{ CLIMATE_VALUES : "hazard x horizon"
-  USERS |o--o{ PROJECTS : owns
-  PROJECTS ||--|{ ASSESSMENTS : "one per save"
-  DATASET_VERSIONS ||--o{ ASSESSMENTS : "assessed with"
+  DATASET_VERSIONS ||--|{ HAZARDS : "5"
+  DATASET_VERSIONS ||--|{ HORIZONS : "4"
+  DATASET_VERSIONS ||--|{ LOCATIONS : "5"
+  DATASET_VERSIONS ||--|{ CHARACTERISTICS : "5"
+  DATASET_VERSIONS ||--|{ BUILDING_TYPES : "3"
+  DATASET_VERSIONS ||--|{ RISK_BANDS : "4, provisional"
+  LOCATIONS ||--|{ EXPOSURE_VALUES : "per hazard"
+  HAZARDS ||--|{ EXPOSURE_VALUES : ""
+  LOCATIONS ||--|{ SEVERITY_VALUES : "per hazard x horizon"
+  HAZARDS ||--|{ SEVERITY_VALUES : ""
+  HORIZONS ||--|{ SEVERITY_VALUES : ""
+  CHARACTERISTICS ||--|{ CHARACTERISTIC_OPTIONS : "ordered worst to best"
+  HAZARDS ||--|| HAZARD_CHARACTERISTICS : "1 hazard -> 1 characteristic (D4)"
+  CHARACTERISTICS ||--o| HAZARD_CHARACTERISTICS : "used by at most 1 hazard"
+  HAZARD_CHARACTERISTICS ||--o| INTERVENTION_RULES : "1 rule per hazard, mapped characteristic only"
+  PROJECTS ||--o{ ASSESSMENTS : "one per save"
+  DATASET_VERSIONS ||--o{ ASSESSMENTS : "assessed with (RESTRICT)"
 
   DATASET_VERSIONS {
-    string version
-    string status
-    string checksum
-    bool is_live
-    timestamp imported_at
+    uuid id PK
+    text version UK "climate-scenarios meta.version"
+    text vulnerability_rules_version
+    text intervention_rules_version
+    enum status "synthetic-demonstration"
+    text title
+    text disclaimer
+    jsonb assumptions
+    jsonb vulnerability_assumptions
+    jsonb potential_validation_sources
+    bool bands_provisional
+    text checksum UK "sha256"
+    bool is_live "at most one true"
+    timestamptz imported_at
+    timestamptz promoted_at
+  }
+  HAZARDS {
+    enum hazard PK
+    text label
+    text description
+  }
+  HORIZONS {
+    enum horizon PK
+    text label
   }
   LOCATIONS {
-    string id
-    string label
-    float latitude
-    float longitude
+    enum location PK
+    text name
+    text state
+    float latitude "nullable"
+    float longitude "nullable"
+    text provenance
+    jsonb assumptions
   }
-  CLIMATE_VALUES {
-    string hazard
-    string horizon
-    int severity_nullable
-    int exposure_nullable
-    string provenance
+  EXPOSURE_VALUES {
+    enum location PK
+    enum hazard PK
+    smallint exposure "1-5 or NULL"
+  }
+  SEVERITY_VALUES {
+    enum location PK
+    enum hazard PK
+    enum horizon PK
+    smallint severity "1-5 or NULL"
+  }
+  CHARACTERISTICS {
+    enum characteristic PK
+    text label
+    text help
+  }
+  CHARACTERISTIC_OPTIONS {
+    enum characteristic PK
+    text option_id PK
+    text label
+    smallint vulnerability "1-5"
+  }
+  HAZARD_CHARACTERISTICS {
+    enum hazard PK
+    enum characteristic UK
+  }
+  BUILDING_TYPES {
+    enum building_type PK
+    text label
+    smallint criticality_adjustment "0 or 1"
+    text rationale
+  }
+  INTERVENTION_RULES {
+    text rule_id PK
+    enum hazard UK
+    enum characteristic FK
+    text title
+    jsonb upgrade "option -> option"
+    text assumption
+  }
+  RISK_BANDS {
+    enum band PK
+    text label
+    smallint min_score
+    smallint max_score
   }
   PROJECTS {
-    uuid id
-    string name
-    json input
-    json applied_hazards
-    uuid owner_nullable
-    string edit_token_hash
+    uuid id PK "random, never sequential"
+    text name "1-100 chars"
+    enum location
+    enum building_type
+    smallint design_lifespan "25, 50 or 75"
+    enum horizon
+    jsonb characteristics
+    enum_array applied_hazards
+    text owner_id "NULL until accounts (#15)"
+    text edit_token_hash "anonymous saves"
+    timestamptz created_at
+    timestamptz updated_at
   }
   ASSESSMENTS {
-    uuid id
-    json input_snapshot
-    json result_snapshot
-    timestamp created_at
+    uuid id PK
+    uuid project_id FK "CASCADE"
+    uuid dataset_version_id FK "RESTRICT"
+    jsonb input_snapshot "input + applied hazards"
+    jsonb result_snapshot "assessment, sweep, comparison"
+    timestamptz created_at
   }
 ```
+
+The dataset child tables also carry `dataset_version_id` (part of every primary key, `ON DELETE CASCADE` from `dataset_versions`) and a `sort_order` that keeps the JSON order.
+
+**Constraints the database enforces** (tested in `tests/db/`):
+
+- **Enumerations** are Postgres enum types built from the const tuples in `lib/types.ts` (`location_id`, `building_type`, `hazard_id`, `horizon`, `characteristic_id`, `risk_band`), so any other value is rejected.
+- **Missing is `NULL`:** `severity` and `exposure` are nullable with no default and a `CHECK` of 1–5; 0 is rejected.
+- **One live version:** a partial unique index on `is_live` where it is true.
+- **D4 in the schema:** `hazard_characteristics` has the hazard as key and a unique characteristic, so no characteristic can be counted for two hazards. An intervention rule's foreign key points at the (hazard, characteristic) pair, so it can only target its hazard's mapped characteristic.
+- **Traceability:** an assessment's dataset version cannot be deleted (`RESTRICT`).
+- Coordinates within range and set together; criticality adjustment 0 or 1; design lifespan 25, 50 or 75; trimmed project name of 1–100 characters (as `validateProjectInput`).
+
+Exposure has its own table because it is constant across horizons (§6.1), so it is stored once per location and hazard rather than repeated per horizon. The upgrade table of an intervention rule is JSON; the import validators (ticket 04) check that it covers every option.
 
 - **Datasets are versioned and one version is live (D13).** `npm run db:import` runs the §6.3 parsers before writing; invalid data is rejected and nothing is written. `npm run db:promote <version>` makes one version live. New saves and the reference-data API use the live version; stored assessments keep theirs.
 - **Validation moves from build to import.** The §6.3 checks, including the `synthetic-demonstration` guard and the double-counting guard, still run; they now gate the import rather than the build. The bundled offline snapshot (§10.3) is still validated at build.
@@ -390,7 +482,7 @@ erDiagram
 - **Enumerations** are constrained in the schema to match `lib/types.ts`.
 - **Moved into data:** location coordinates (for the map, #19) and `RISK_BANDS` (still provisional, §15).
 - **Snapshots** store the full result (assessment, scenario sweep, intervention comparison) so a saved project, explanation or PDF never needs recalculating to be shown.
-- **Migrations are expand/contract** so the previous app version still works against the new schema (§12.3).
+- **Migrations are expand/contract** so the previous app version still works against the new schema (§12.3). Rules and workflow: [`docs/database.md`](./docs/database.md#expandcontract-rules).
 
 ---
 
@@ -715,7 +807,7 @@ flowchart LR
 | `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
 | Vercel project | Connect the GitHub repository in Vercel (§12.1) |
 
-**Post-MVP backlog.** In progress. Ticket 01 (#3, API scaffold) is done: `/api/v1/health`, the response envelope, typed configuration (`APP_ENV`) and a CI smoke test. The health endpoint reports the dataset version bundled with the app until datasets move into the database (#6). 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
+**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill) and ticket 03 (#5: schema and migrations, migrated on `development`). The health endpoint reports the dataset version bundled with the app until datasets are imported (#6). 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
 
 **Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 

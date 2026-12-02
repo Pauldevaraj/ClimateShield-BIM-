@@ -14,9 +14,82 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      # typecheck → lint → test (domain + API) → build. Needs no environment variables.
+      # typecheck → lint → test (domain + API + schema) → build. Needs no environment variables.
       - run: npm run check
+      # lib/server/schema.ts must match the committed migrations in db/migrations. No database needed.
+      - run: npm run db:check
       # Starts the built server: checks it refuses to start without APP_ENV and
-      # DATABASE_URL, and that GET /api/v1/health answers. CI has no database
-      # yet (ticket 06), so health must return a clean 503 "degraded".
+      # DATABASE_URL, and that GET /api/v1/health answers. This job has no
+      # database, so health must return a clean 503 "degraded".
       - run: npm run smoke:api
+
+  # Applies every migration to a throwaway Neon branch made from production
+  # (so new migrations are tested against the real schema), runs the database
+  # constraint tests, then deletes the branch. Needs the NEON_API_KEY secret and
+  # the NEON_PROJECT_ID variable (docs/database.md); skipped until they exist.
+  migrations:
+    runs-on: ubuntu-latest
+    needs: check
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      NEON_API: https://console.neon.tech/api/v2
+    steps:
+      - name: Skip without Neon credentials
+        if: env.NEON_API_KEY == '' || env.NEON_PROJECT_ID == ''
+        run: echo "::notice::NEON_API_KEY or NEON_PROJECT_ID is not set; skipping the database migration test. See docs/database.md."
+
+      - uses: actions/checkout@v4
+        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+      - uses: actions/setup-node@v4
+        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+
+      - name: Create throwaway database branch
+        id: branch
+        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+        run: |
+          set -euo pipefail
+          name="ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          # Expires on its own as a safety net if the delete step never runs.
+          expires=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%SZ)
+          body=$(jq -n --arg name "$name" --arg expires "$expires" \
+            '{branch: {name: $name, expires_at: $expires}, endpoints: [{type: "read_write"}]}')
+          id=$(curl -sSf -X POST "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
+            -H "Authorization: Bearer $NEON_API_KEY" -H "Content-Type: application/json" \
+            -d "$body" | jq -r '.branch.id')
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          uri=$(curl -sSf -G "$NEON_API/projects/$NEON_PROJECT_ID/connection_uri" \
+            -H "Authorization: Bearer $NEON_API_KEY" \
+            --data-urlencode "branch_id=$id" \
+            --data-urlencode "database_name=neondb" \
+            --data-urlencode "role_name=neondb_owner" | jq -r '.uri')
+          echo "::add-mask::$uri"
+          {
+            echo "DATABASE_MIGRATION_URL=$uri"
+            echo "TEST_DATABASE_URL=$uri"
+          } >> "$GITHUB_ENV"
+          echo "Created branch $name ($id)"
+
+      - name: Apply migrations
+        if: steps.branch.outputs.id != ''
+        run: npm run db:migrate
+
+      - name: Re-apply migrations (must be a no-op)
+        if: steps.branch.outputs.id != ''
+        run: npm run db:migrate
+
+      - name: Database constraint tests
+        if: steps.branch.outputs.id != ''
+        run: npx vitest run tests/db
+
+      - name: Delete throwaway database branch
+        if: always() && steps.branch.outputs.id != ''
+        run: |
+          curl -sSf -X DELETE "$NEON_API/projects/$NEON_PROJECT_ID/branches/${{ steps.branch.outputs.id }}" \
+            -H "Authorization: Bearer $NEON_API_KEY" -o /dev/null
+          echo "Deleted branch ${{ steps.branch.outputs.id }}"
