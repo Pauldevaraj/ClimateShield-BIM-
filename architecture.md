@@ -11,6 +11,105 @@
 
 ---
 
+## 0. Architecture on one page
+
+The short version, for anyone (or any AI agent) about to build. Sections 1–16 hold the detail; if this page and a later section disagree, the later section wins and this page needs fixing.
+
+### 0.1 Parts and where they run
+
+```mermaid
+flowchart LR
+  subgraph B["BROWSER (untrusted: nothing here is a security control)"]
+    ui["One page: form, dashboard,<br/>chart, interventions"]
+    eng1["lib/ engine<br/>(live results, offline)"]
+    snap["Bundled dataset snapshot"]
+  end
+  subgraph S["SERVER: Vercel Functions, Singapore sin1"]
+    api["/api/v1/* route handlers"]
+    eng2["lib/ engine<br/>(same code, runs on save)"]
+  end
+  db[("Neon Postgres 18<br/>Singapore ap-southeast-1")]
+  auth["Neon Auth<br/>(#15, not built)"]
+  logs["Vercel logs + observability"]
+  gh["GitHub: code, CI,<br/>15-min health check"]
+
+  ui --> eng1
+  eng1 --> snap
+  ui -- "reference data, save, load" --> api
+  api --> eng2
+  api --> db
+  api -.-> auth
+  api --> logs
+  gh -- "PR → CI → preview → merge" --> S
+```
+
+**Region:** server and database are both in Singapore, the closest region to Malaysia and next to each other (§16.2, §16.3). Static files are served worldwide from Vercel's CDN.
+
+**Environments:** three, each with its own secrets. `development` (local `.env.local`, Neon `development` branch), `preview` (one Neon branch per pull request), `production` (Neon `production` branch). The `demo` branch is a fourth deployment with no backend at all (§16.2).
+
+### 0.2 Pages
+
+| Page | Runs where | Status |
+| --- | --- | --- |
+| `/` screening page: form, overall priority, five hazard cards, score explanation, scenario chart, interventions with before/after, assumptions, persistent notice. Desktop and mobile layouts (mockup: 8 states in [`mockup/`](./mockup/index.html)) | Prerendered static HTML; all interaction in the browser | Built (MVP, frozen on `demo`) |
+| Saved project view (shareable link) | Browser, reads `/api/v1/projects/:id` | Planned (#9) |
+| Sign in, sign up, reset password, account, privacy notice | Browser + Neon Auth | Planned (#15) |
+| Project list | Browser, reads `/api/v1/projects` | Planned (#16) |
+| IFC upload and "check extracted attributes" | Browser upload; parsing on the server | Planned (#17) |
+| Map location picker (dropdown stays as the offline alternative) | Browser | Planned (#19) |
+
+New screens get a mockup and sign-off before they are built (tickets #15–#19).
+
+### 0.3 Server routes
+
+| Route | Purpose | Status |
+| --- | --- | --- |
+| `GET /api/v1/health` | Status, version, dataset version, database check | Built (#3, #4) |
+| `POST /api/v1/client-errors` | Browser errors into the server logs | Built (#23) |
+| `GET /api/v1/diagnostics/error` | Forced error for monitoring checks; 404 in production | Built (#23) |
+| `/api/*` (anything else) | JSON 404 envelope | Built (#3) |
+| `GET /api/v1/reference-data[?version=]` | Live (or older) dataset for the browser | Planned (#21) |
+| `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/:id` | Save runs the engine on the server and stores the snapshot | Planned (#9) |
+| `GET /api/v1/projects` | Signed-in user's projects | Planned (#16) |
+| `GET /api/v1/assessments/:id/report.pdf` | PDF from the stored snapshot | Planned (#18) |
+
+Every route returns `{ data }` or `{ error: { code, message, fields? } }` (§4.1).
+
+### 0.4 Tables
+
+Neon Postgres, schema in [`lib/server/schema.ts`](./lib/server/schema.ts), full diagram in §6.4.
+
+- **Reference data, versioned (built, #5, #6):** `dataset_versions` (one live), `hazards`, `horizons`, `locations`, `exposure_values`, `severity_values`, `characteristics`, `characteristic_options`, `hazard_characteristics`, `building_types`, `intervention_rules`, `risk_bands`, `dataset_promotions`.
+- **User data (built, used from #9):** `projects` (random UUID, `owner_id` empty until accounts), `assessments` (stored result snapshot plus the dataset version it used).
+- **Accounts (planned, #15):** Neon Auth's own user tables in the same database.
+
+### 0.5 Outside services
+
+All approved in §16.3. Nothing else may be added without the owner's OK (house rule 7).
+
+| Service | Job | Called from |
+| --- | --- | --- |
+| Vercel | Hosting, CDN, functions, previews, firewall rate limits, logs | n/a (platform) |
+| Neon | Postgres database, branches per preview, point-in-time restore | Server only |
+| Neon Auth | Sign-in (#15) | Server, plus its sign-in screens |
+| GitHub | Source of truth, CI, scheduled health check, incident issues | n/a |
+
+No paid API, no AI service, no live weather or climate feed. MetMalaysia, JPS/DID, NAHRIM and JKR are potential future validation sources only, never connected.
+
+### 0.6 Rules that must run on the server
+
+The browser computes live results for speed, but nothing it sends is trusted:
+
+1. **Input validation** with the shared Zod schema (`lib/schema.ts`) on every write; bad input gets a 422 with field errors and nothing is written.
+2. **The stored result is recalculated on the server** with the live dataset; a score sent by the browser is never stored (D12).
+3. **Ownership:** an anonymous project is edited only with its secret edit token; after accounts, only by its owner. Another user's project returns 404, not 403, so nobody can tell it exists (D14; *proposed here, to be added to #9 and #15*).
+4. **Rate and size limits** on every endpoint: 429 and 413 (#22).
+5. **Dataset validation** (synthetic label, 1–5 or `NULL`, no double counting) before any import is written; only a promoted version is live (D13).
+6. **Secrets** (database URLs, auth keys) live only in server environment variables, never in the browser bundle.
+7. **Errors:** the user sees a plain message; the detail goes to the logs under the request id (`X-Request-Id`) with personal data removed (#3, #23).
+
+---
+
 ## 1. Goals and constraints
 
 The architecture exists to serve one outcome from the brief: *show, in under three minutes, how climate assumptions and building characteristics change an early design decision.* Every choice below is judged against that and against the brief's constraints.
@@ -72,7 +171,7 @@ flowchart LR
     api["API route handlers<br/>/api/v1/*"]
   end
   db[("Neon Postgres, Singapore<br/>prod / dev / per-preview branches")]
-  auth["Auth provider<br/>(ticket #15)"]
+  auth["Neon Auth<br/>(ticket #15)"]
   mon["Vercel logs and observability,<br/>health check (#23)"]
   gh["GitHub<br/>source of truth + CI"]
 
@@ -200,23 +299,24 @@ Rules carried over: dependencies still point downwards, the domain layer never i
 
 ### 4.1 Post-MVP module additions
 
-Planned modules. Paths are indicative and may change in implementation; the ticket is the source of detail.
+Built modules are marked **(built)**; the rest are planned, with indicative paths that may change in implementation. The ticket is the source of detail.
 
 | Path | Layer | Responsibility | Ticket |
 | --- | --- | --- | --- |
-| `app/api/v1/health/route.ts` | API | Status, app version, live dataset version, database connectivity | #3, #4 |
-| `app/api/[...path]/route.ts` | API | JSON 404 envelope for unknown `/api/*` paths | #3 |
-| `lib/server/api-response.ts` | API | Shared `{ data }` / `{ error: { code, message, fields? } }` envelope; unexpected errors become a generic 500 | #3 |
-| `instrumentation.ts`, `lib/server/startup.ts` | Server | Validate configuration when the server starts; exit on error | #3 |
+| `app/api/v1/health/route.ts` **(built)** | API | Status, app version, live dataset version, database connectivity | #3, #4 |
+| `app/api/[...path]/route.ts` **(built)** | API | JSON 404 envelope for unknown `/api/*` paths | #3 |
+| `lib/server/api-response.ts` **(built)** | API | Shared `{ data }` / `{ error: { code, message, fields? } }` envelope; unexpected errors become a generic 500 | #3 |
+| `instrumentation.ts`, `lib/server/startup.ts` **(built)** | Server | Validate configuration when the server starts; exit on error | #3 |
 | `app/api/v1/reference-data/route.ts` | API | Live (or requested) dataset version for the browser | #21 |
 | `app/api/v1/projects/route.ts`, `[id]/route.ts` | API | Create, read, update, delete projects; save runs the engine and stores the snapshot | #9 |
 | `middleware.ts`, `lib/server/rate-limit.ts` | API | Security headers, rate and size limits | #22 |
-| `lib/server/config.ts` | Server | Typed environment variables, fail fast | #3 |
-| `lib/server/db.ts`, `lib/server/repositories/*` | Server data access | Database client; read/write dataset versions, projects, assessments | #4, #5, #6 |
-| `lib/server/schema.ts`, `db/migrations/*`, `scripts/db-migrate.ts` | Data | Drizzle schema, generated expand/contract migrations, migration runner | #5 |
-| `scripts/db-import.ts`, `scripts/db-promote.ts` | Data | Validate and import datasets; mark one version live | #6 |
-| `lib/schema.ts` | Domain | Shared input validation (Zod): `validateProjectInput`, same error shape and messages; `lib/server/project-input.ts` uses it for the API | #7 (done) |
+| `lib/server/config.ts` **(built)** | Server | Typed environment variables, fail fast | #3 |
+| `lib/server/db.ts` **(built)**, `lib/server/datasets.ts` **(built)**, `lib/server/repositories/*` | Server data access | Database client; read/write dataset versions, projects, assessments | #4, #5, #6 |
+| `lib/server/schema.ts`, `db/migrations/*`, `scripts/db-migrate.ts` **(built)** | Data | Drizzle schema, generated expand/contract migrations, migration runner | #5 |
+| `scripts/db-import.ts`, `scripts/db-promote.ts` **(built)** | Data | Validate and import datasets; mark one version live | #6 |
+| `lib/schema.ts` | Domain | Shared input validation (Zod): `validateProjectInput`, same error shape and messages; `lib/server/project-input.ts` uses it for the API | #7 **(built)** |
 | `lib/reference-data.ts` | Browser data access | Load reference data; fall back to the bundled snapshot | #21 |
+| `app/api/v1/client-errors/route.ts`, `app/api/v1/diagnostics/error/route.ts`, `lib/server/log.ts`, `lib/server/client-errors.ts` **(built)** | API | Browser error reporting, forced-error monitoring check (not in production), structured logs with request ids and personal data removed | #23 |
 | `tests/api/*` | Test | Integration, contract and parity tests | #8 |
 
 `lib/data.ts` keeps its parsers (used by the import script and to build the bundled snapshot). Components stop importing `data/*.json` directly and read reference data instead.
@@ -775,7 +875,7 @@ flowchart LR
 ```
 
 - **Runtime:** Node ≥ 20. `package-lock.json` is committed and CI uses `npm ci`.
-- **Vercel:** default Next.js preset, no environment variables, no secrets. Every PR gets a preview URL for review, and `main` deploys to production.
+- **Vercel:** default Next.js preset, no environment variables, no secrets. Every PR gets a preview URL for review. *(Since the demo freeze, production deploys from the `demo` branch only, and `main` gets previews; see §16.2.)*
 - **CI:** a minimal GitHub Actions workflow (`.github/workflows/ci.yml`) running `npm ci && npm run check` on push and pull request. It's recommended because Vercel builds the app but doesn't run lint or tests.
 - **Rollback:** promote a previous Vercel deployment. *(MVP and the `demo` branch only. With the database, this rule is replaced by the three-part rollback in §12.3: data and the schema are no longer versioned with the code.)*
 
@@ -903,3 +1003,34 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 | Error monitoring | **Decided:** Vercel's built-in logs and observability. No third-party error-monitoring service. | #23 |
 | Extra libraries for the database tickets | **Decided (3 December 2026):** `zod` for the shared input validation (D2, #7). Development tools only, never shipped to users: `drizzle-kit` (migrations), `pg` and `@types/pg` (migration scripts and database tests), `tsx` (runs the `db:*` scripts). `main` only, never `demo`. | #5, #6, #7 |
 | Data retention period | **Open.** The project owner will decide. Needed before accounts (#15) ship. | #15 |
+
+### 16.4 Not yet placed
+
+Things the tickets need that this architecture does not yet decide. Each needs the owner's OK before its ticket starts (house rule 7). None affects the demo.
+
+| Gap | Needed by | Why it is open |
+| --- | --- | --- |
+| File storage for IFC uploads (private, size limit, type check, malware scan) | #17 | No storage service approved yet. Vercel Blob or Neon-adjacent storage are the obvious candidates. |
+| Background job runner for IFC parsing | #17 | Parsing must not run inside a request (serverless time limits). No queue or job service approved yet. |
+| IFC parser library (e.g. web-ifc) | #17 | New library; needs approval. |
+| PDF generation library | #18 | New library; needs approval. Must render from the stored snapshot. |
+| Map library and tile source (e.g. MapLibre with an open tile source) | #19 | New library and an outside tile service; must not be needed offline. |
+| Email sending for password reset | #15 | Check whether Neon Auth sends it; otherwise an email service needs approval. |
+| Data retention period | #15, #17 | Owner decision (§16.3). |
+
+---
+
+## 17. Definition of done
+
+A ticket is done only when every line holds. Reviewers check this list, not "the AI said it was done".
+
+1. It does what the ticket says, every acceptance criterion is ticked in the ticket file, and someone saw it work in the browser (desktop and 390 px mobile) on the Vercel preview.
+2. Automated tests cover the main path and at least one failure path. Any scoring change comes with tests (house rule 8).
+3. The brief's rules still hold: inputs are integers 1–5 and validated, missing data shows "unavailable" never 0, overall priority is the highest score, interventions change vulnerability only, data is labelled synthetic and the notice is visible (house rules 3–6).
+4. Inputs are validated on the server and private data has an ownership check (§0.6).
+5. Errors show the user a plain message and log the detail privately, with no personal data in the logs.
+6. No secrets in the code, the browser bundle or the chat. No new service or library without the owner's OK.
+7. `npm run check` (typecheck, lint, tests, build) passes locally and in CI.
+8. A different model reviewed the change, and every finding is fixed or answered in the pull request.
+9. This document is updated if the change adds a page, route, table, outside service or decision (§0, §14).
+10. It is merged to `main` by pull request with a clear commit message; nothing reaches `demo` unless it is a demo-critical fix (§16.2).
