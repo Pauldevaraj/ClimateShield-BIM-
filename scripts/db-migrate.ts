@@ -62,6 +62,11 @@ async function ensureAppReadsAuthUsers(pool: Pool): Promise<string> {
   if (!rows[0]?.auth) return "Neon Auth is not set up on this branch: its read grant is skipped until it is.";
   await pool.query("grant usage on schema neon_auth to climateshield_app");
   await pool.query('grant select (id) on neon_auth."user" to climateshield_app');
+  // A GRANT the owner may not give only warns, so check that it took effect.
+  const { rows: check } = await pool.query<{ ok: boolean }>(
+    `select has_column_privilege('climateshield_app', 'neon_auth."user"', 'id', 'SELECT') as ok`,
+  );
+  if (!check[0]?.ok) throw new Error("The app role still cannot read Neon Auth user ids after the grant.");
   return "App role can read Neon Auth user ids.";
 }
 
