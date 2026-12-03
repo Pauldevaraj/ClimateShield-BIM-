@@ -84,7 +84,10 @@ describe("every endpoint that accepts input uses the shared schema", () => {
   }
 
   // Routes whose body is not project input (e.g. sign-in, #15). Adding one is a reviewed decision.
-  const notProjectInput = ["app/api/[...path]/route.ts"]; // the JSON 404 for unknown paths
+  const notProjectInput = [
+    "app/api/[...path]/route.ts", // the JSON 404 for unknown paths
+    "app/api/v1/client-errors/route.ts", // browser error reports (#23): own size-capped parser, nothing stored
+  ];
 
   it("POST, PUT and PATCH handlers call readProjectInput", () => {
     const files = routeFiles("app/api");
