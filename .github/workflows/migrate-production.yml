@@ -1,0 +1,92 @@
+name: Migrate production database
+
+# Ticket 21, decision Q2: the Neon "production" branch is migrated only by this
+# workflow, run by hand and approved by the project owner through the
+# "production-database" GitHub Environment (Settings → Environments → required
+# reviewers). Previews migrate their own branches in the Vercel build instead
+# (scripts/vercel-build.ts). Nothing here touches Vercel or the demo.
+#
+# Run it BEFORE a backend release takes production traffic. Migrations are
+# expand/contract (docs/database.md), so the version still serving keeps working.
+# Runbook: docs/operations.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "migrate production" to confirm'
+        required: true
+      dataset_version:
+        description: "Also import and promote this dataset version (leave empty to skip). Must match data/climate-scenarios.json."
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production-database
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      NEON_API: https://console.neon.tech/api/v2
+    steps:
+      - name: Check confirmation and credentials
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "migrate production" ]; then
+            echo "::error::Type \"migrate production\" to confirm."; exit 1
+          fi
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::error::NEON_API_KEY secret or NEON_PROJECT_ID variable is missing (docs/database.md)."; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Get production connection strings
+        run: |
+          set -euo pipefail
+          id=$(curl -sSf -G "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
+            -H "Authorization: Bearer $NEON_API_KEY" \
+            --data-urlencode "search=production" | jq -r '[.branches[] | select(.name == "production")][0].id // empty')
+          if [ -z "$id" ]; then echo "::error::No Neon branch named production."; exit 1; fi
+          uri() {
+            curl -sSf -G "$NEON_API/projects/$NEON_PROJECT_ID/connection_uri" \
+              -H "Authorization: Bearer $NEON_API_KEY" \
+              --data-urlencode "branch_id=$id" --data-urlencode "database_name=neondb" \
+              --data-urlencode "role_name=$1" | jq -r .uri
+          }
+          owner=$(uri neondb_owner); echo "::add-mask::$owner"
+          app=$(uri climateshield_app); echo "::add-mask::$app"
+          { echo "DATABASE_MIGRATION_URL=$owner"; echo "DATABASE_URL=$app"; } >> "$GITHUB_ENV"
+          echo "Production branch: $id"
+
+      - name: Migrate
+        run: npm run db:migrate
+
+      - name: Import and promote the dataset
+        if: inputs.dataset_version != ''
+        env:
+          VERSION: ${{ inputs.dataset_version }}
+          PROMOTED_BY: ${{ github.actor }} (migrate-production workflow)
+        run: |
+          set -euo pipefail
+          bundled=$(jq -r .meta.version data/climate-scenarios.json)
+          if [ "$VERSION" != "$bundled" ]; then
+            echo "::error::Asked for $VERSION but main bundles $bundled."; exit 1
+          fi
+          npm run db:import
+          npm run db:promote -- "$VERSION"

@@ -44,6 +44,7 @@ cp .env.example .env.local
 | `APP_ENV` | Yes | `development`, `preview`, `production`, `test` | Which deployment this is. Reported by the health endpoint. |
 | `DATABASE_URL` | Yes | `postgresql://…` | Neon connection string for the `climateshield_app` role. Secret. |
 | `VERCEL_GIT_COMMIT_SHA` | No | Set by Vercel | Commit reported by the health endpoint. |
+| `NEON_API_KEY` | Vercel Preview builds only | Neon API key | Lets a preview's build migrate its own database branch (`npm run vercel:build`, [`docs/operations.md`](./docs/operations.md)). Secret; not needed locally. |
 
 If a required variable is missing or invalid, `npm run dev` and `npm run start` stop immediately with a message naming the variable. `npm run build` needs no variables.
 
@@ -95,6 +96,8 @@ Every response uses the same envelope: `{ "data": … }` on success, `{ "error":
 | `npm run db:import` | Validates `data/*.json` and imports it into `DATABASE_URL` as a new dataset version; unchanged data is not imported twice. `-- --dry-run` validates only, with no database (CI runs this). See [`docs/database.md`](./docs/database.md#datasets) |
 | `npm run db:promote -- <version>` | Makes an imported dataset version live and records who did it. With no version, lists versions and recent promotions |
 | `npm run smoke:api` | After a build: checks the server refuses to start without its required variables, and that `GET /api/v1/health` answers. With `SMOKE_DATABASE_URL` set it expects 200 from a real database; without it, a clean 503. CI runs this after `check` |
+| `npm run vercel:build` | Vercel's build command (`vercel.json`): on a preview, migrates the database branch the preview uses, imports and promotes the datasets, then builds. Elsewhere it only builds. See [`docs/operations.md`](./docs/operations.md) |
+| `npm run health:check -- <url>` | Checks `GET /api/v1/health` on a deployment (3 attempts). The scheduled *Health check* workflow runs it every 15 minutes |
 
 ## Project structure
 
@@ -104,11 +107,11 @@ components/   ClimateShieldApp (state owner), form, dashboard, chart, recommenda
 lib/          types, risk engine, recommendations, data loading and validation, demo project
 lib/server/   server-only: typed config, API response envelope, database client, schema.ts
 db/migrations/ SQL migrations generated from lib/server/schema.ts
-docs/         database.md (Neon branches, roles, restore runbook)
+docs/         database.md (Neon branches, roles, restore runbook), operations.md (deploy, rollback, monitoring)
 instrumentation.ts  validates configuration when the server starts
 data/         climate-scenarios.json, vulnerability-rules.json, intervention-rules.json (synthetic)
 tests/        unit tests; tests/api/ for the API; tests/db/ for the schema (*.db.test.ts need TEST_DATABASE_URL)
-scripts/      smoke-api.mjs (built-server smoke test), db-migrate.ts, db-check-migrations.mjs
+scripts/      smoke-api.mjs (built-server smoke test), db-migrate.ts, db-check-migrations.mjs, vercel-build.ts, health-check.mjs
 ```
 
 ## Deployment
@@ -116,6 +119,8 @@ scripts/      smoke-api.mjs (built-server smoke test), db-migrate.ts, db-check-m
 The January 2027 demo is frozen on the `demo` branch and is the only branch Vercel builds for production ([`architecture.md` §16.2](./architecture.md#162-protecting-the-january-2027-demo)). `main` and pull requests get preview deployments.
 
 Preview deployments need `APP_ENV=preview` and `DATABASE_URL` set in the Vercel project (Settings → Environment Variables, Preview). Both are set; without them the API refuses to start. Vercel Functions run in Singapore (`sin1`).
+
+Deploying, rolling back and monitoring the backend: [`docs/operations.md`](./docs/operations.md). Previews migrate their own database branch during the build; the production database is migrated only by an owner-approved GitHub workflow. API errors are logged with a request id (returned as `X-Request-Id`) in Vercel's logs, and a GitHub Actions health check opens an `incident` issue when the API is down.
 
 ## Screen mockups
 
