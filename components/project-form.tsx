@@ -1,6 +1,8 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { Map as MapIcon, RotateCcw } from "lucide-react";
+import { useRef, useState } from "react";
+import { LocationMap } from "@/components/location-map";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -44,6 +46,8 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
   const {
     data: { climate: climateDataset, vulnerability: vulnerabilityRules },
   } = useReferenceData();
+  const [mapOpen, setMapOpen] = useState(false);
+  const mapToggle = useRef<HTMLButtonElement>(null);
   const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => onChange({ ...draft, [key]: value });
   const errorEntries = Object.entries(errors).filter(([, m]) => Boolean(m)) as [string, string][];
 
@@ -130,7 +134,34 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
               "location",
               "Location",
               climateDataset.locations.map((l) => ({ value: l.id, label: `${l.name}, ${l.state}` })),
+              "The list does the same as the map, and works with a keyboard and offline.",
             )}
+            <div className="-mt-2 grid gap-2">
+              <button
+                ref={mapToggle}
+                type="button"
+                aria-expanded={mapOpen}
+                aria-controls="location-map"
+                onClick={() => setMapOpen((o) => !o)}
+                className="inline-flex min-h-11 items-center gap-2 self-start rounded-md border border-slate-400 bg-white px-3 text-sm font-semibold text-navy"
+              >
+                <MapIcon className="size-4" aria-hidden="true" />
+                {mapOpen ? "Hide the map" : "Pick on a map"}
+              </button>
+              {mapOpen && (
+                <div id="location-map">
+                  <LocationMap
+                    locations={climateDataset.locations}
+                    value={draft.location}
+                    onChange={(location) => set("location", location)}
+                    onDone={() => {
+                      setMapOpen(false);
+                      mapToggle.current?.focus();
+                    }}
+                  />
+                </div>
+              )}
+            </div>
             {selectField(
               "buildingType",
               "Building type",
