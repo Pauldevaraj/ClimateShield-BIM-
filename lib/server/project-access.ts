@@ -13,7 +13,11 @@
  *     constant time. A missing and a wrong token get the same 403.
  *
  * There is no endpoint that lists anonymous projects (a test enforces it).
- * Accounts (#15) replace the token with an owner check.
+ *
+ * Accounts (ticket 13): a project with an owner can be seen, changed and
+ * deleted only by that signed-in user. Anyone else gets the same 404 as an
+ * unknown id (architecture decision, 3 December 2026), so the API never says
+ * whether someone else's project exists.
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { apiError } from "@/lib/server/api-response";
@@ -67,4 +71,35 @@ export function editTokenMatches(token: string | null, storedHash: string | null
 export function requireEditToken(request: Request, project: { editTokenHash: string | null }): Checked<void> {
   if (editTokenMatches(readEditToken(request), project.editTokenHash)) return { ok: true, value: undefined };
   return { ok: false, response: apiError(403, "forbidden", EDIT_FORBIDDEN_MESSAGE) };
+}
+
+/** Who owns a project, if anyone. */
+interface Ownable {
+  ownerId: string | null;
+  editTokenHash: string | null;
+}
+
+/** Owned projects are visible to their owner only; anonymous ones to anyone with the link. */
+export function canView(project: Ownable, viewerId: string | null): boolean {
+  return project.ownerId === null || project.ownerId === viewerId;
+}
+
+/**
+ * Before changing or deleting a project. Owned: only its owner, anyone else
+ * 404. Anonymous: the edit token, else 403 (as before accounts).
+ */
+export function requireChangeRight(request: Request, project: Ownable, viewerId: string | null): Checked<void> {
+  if (project.ownerId !== null) {
+    return project.ownerId === viewerId
+      ? { ok: true, value: undefined }
+      : { ok: false, response: apiError(404, "not_found", PROJECT_NOT_FOUND_MESSAGE) };
+  }
+  return requireEditToken(request, project);
+}
+
+export const SIGN_IN_REQUIRED_MESSAGE = "Sign in to save projects.";
+
+/** 401 for an action that needs a signed-in user. */
+export function signInRequired(): Response {
+  return apiError(401, "unauthorized", SIGN_IN_REQUIRED_MESSAGE);
 }

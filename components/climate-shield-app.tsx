@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Pencil, ShieldCheck } from "lucide-react";
+import { AccountMenu } from "@/components/account-menu";
 import { AssumptionsPanel } from "@/components/assumptions-panel";
 import { ProjectForm, type FormDraft } from "@/components/project-form";
 import { ReferenceDataProvider, useReferenceData } from "@/components/reference-data-provider";
@@ -10,6 +11,7 @@ import { Recommendations } from "@/components/recommendations";
 import { RiskDashboard } from "@/components/risk-dashboard";
 import { ScenarioChart } from "@/components/scenario-chart";
 import { OfflineBanner, SaveBar, useOnline, type SaveStatus } from "@/components/save-bar";
+import { useAccount } from "@/lib/account";
 import { DEMO_PROJECT } from "@/lib/demo-project";
 import { buildRecommendations, compareInterventions } from "@/lib/recommendations";
 import { assessAcrossHorizons, assessProject } from "@/lib/risk-engine";
@@ -18,6 +20,7 @@ import {
   projectPath,
   rememberEditToken,
   updateProject,
+  type CreatedProject,
   type SaveRequest,
   type SavedProject,
 } from "@/lib/project-api";
@@ -48,18 +51,22 @@ export function ClimateShieldApp({ initial }: { initial?: EditableProject }) {
 }
 
 /**
- * A saved project opened in the editor: by the browser that holds its edit
- * token (saving updates it), or as a copy with no token (saving creates a new project).
+ * A saved project opened in the editor. "edit": by its owner, or by the
+ * browser that holds its edit token (saving updates it). "copy": saving
+ * creates a new project.
  */
 export interface EditableProject {
   project: SavedProject;
+  mode: "edit" | "copy";
+  /** The browser key of an anonymous project; null for one owned by the signed-in user. */
   editToken: string | null;
 }
 
 /** What was last saved, to tell whether there are unsaved changes. */
 interface SavedState {
   id: string;
-  editToken: string;
+  /** null: the project belongs to the signed-in account. */
+  editToken: string | null;
   savedAt: string;
   datasetVersion: string;
   request: string;
@@ -81,7 +88,7 @@ export function formErrors(fields: Record<string, string>): ValidationErrors {
 
 const requestKey = (r: SaveRequest) => JSON.stringify({ input: r.input, appliedHazards: [...r.appliedHazards].sort() });
 
-function savedStateOf({ project, editToken }: { project: SavedProject; editToken: string }): SavedState {
+function savedStateOf({ project, editToken }: { project: SavedProject; editToken: string | null }): SavedState {
   return {
     id: project.id,
     editToken,
@@ -89,6 +96,37 @@ function savedStateOf({ project, editToken }: { project: SavedProject; editToken
     datasetVersion: project.datasetVersion,
     request: requestKey({ input: project.input, appliedHazards: project.appliedHazards }),
   };
+}
+
+const PENDING_KEY = "climateshield:pending-inputs";
+
+interface PendingInputs {
+  draft: FormDraft;
+  appliedHazards: HazardId[];
+}
+
+/** Keeps the current inputs for this tab while the user signs in. */
+function keepPendingInputs(inputs: PendingInputs): void {
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(inputs));
+  } catch {
+    // Storage blocked: the user comes back to the demo project.
+  }
+}
+
+/** The inputs kept before signing in, once; they are then cleared. */
+function takePendingInputs(): PendingInputs | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    sessionStorage.removeItem(PENDING_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<PendingInputs>) : null;
+    return parsed && typeof parsed.draft === "object" && parsed.draft !== null && Array.isArray(parsed.appliedHazards)
+      ? (parsed as PendingInputs)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Header and the always-visible synthetic-data notice, shared by every page. */
@@ -104,9 +142,12 @@ export function AppChrome({ children, banner }: { children: ReactNode; banner?: 
               <p className="text-xs text-slate-300">Early climate-risk screening for federal building projects</p>
             </div>
           </Link>
-          <span className="hidden rounded-full border border-slate-500 px-3 py-1 text-xs text-slate-200 sm:inline">
-            Proof of concept · Synthetic data
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="hidden rounded-full border border-slate-500 px-3 py-1 text-xs text-slate-200 sm:inline">
+              Proof of concept · Synthetic data
+            </span>
+            <AccountMenu />
+          </div>
         </div>
       </header>
 
@@ -138,8 +179,19 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
   } = useReferenceData();
   const [draft, setDraft] = useState<FormDraft>(() => toDraft(initial?.project.input ?? DEMO_PROJECT));
   const [appliedHazards, setAppliedHazards] = useState<HazardId[]>(() => initial?.project.appliedHazards ?? []);
+  const account = useAccount();
+  // Inputs kept while the user went to sign in (ticket 13). Read after the first render, which must match
+  // the prerendered page; sessionStorage is the outside system this effect syncs from.
+  useEffect(() => {
+    if (initial) return;
+    const pending = takePendingInputs();
+    if (!pending) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage after hydration
+    setDraft(pending.draft);
+    setAppliedHazards(pending.appliedHazards);
+  }, [initial]);
   const [saved, setSaved] = useState<SavedState | null>(() =>
-    initial?.editToken ? savedStateOf({ project: initial.project, editToken: initial.editToken }) : null,
+    initial?.mode === "edit" ? savedStateOf({ project: initial.project, editToken: initial.editToken }) : null,
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
   /** Per-field errors from a 422 on save (ticket 11), shown on the same inputs until the user edits. */
@@ -182,9 +234,9 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
       return;
     }
     const project = result.value;
-    const editToken = "editToken" in project ? (project.editToken as string) : saved!.editToken;
+    const editToken = saved ? saved.editToken : ((project as CreatedProject).editToken ?? null);
     if (!saved) {
-      rememberEditToken(project.id, editToken);
+      if (editToken) rememberEditToken(project.id, editToken);
       window.history.replaceState(null, "", projectPath(project.id));
     }
     setSaved(savedStateOf({ project, editToken }));
@@ -261,6 +313,11 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
               online={online}
               status={saveStatus}
               onSave={save}
+              signInToSave={
+                account.state === "signed-out"
+                  ? { href: "/sign-in?next=%2F", onLeave: () => keepPendingInputs({ draft, appliedHazards }) }
+                  : null
+              }
             />
 
             <nav

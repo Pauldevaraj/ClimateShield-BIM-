@@ -10,6 +10,7 @@ import {
   COMMON_RESPONSES,
   ENDPOINTS,
   UNKNOWN_API_PATH,
+  AUTH_PROXY,
   type ResponseContract,
 } from "@/lib/server/api-contract";
 import { MAX_CLIENT_ERROR_BYTES } from "@/lib/server/client-errors";
@@ -64,7 +65,7 @@ afterEach(() => {
 
 describe("API description", () => {
   it("covers every route file, and every described route exists", () => {
-    const described = [...ENDPOINTS.map((e) => e.routeFile), UNKNOWN_API_PATH.routeFile];
+    const described = [...ENDPOINTS.map((e) => e.routeFile), UNKNOWN_API_PATH.routeFile, AUTH_PROXY.routeFile];
     expect(new Set(routeFiles())).toEqual(new Set(described));
   });
 

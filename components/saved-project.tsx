@@ -19,8 +19,14 @@ import type { HazardResult } from "@/lib/types";
 type Load =
   | { state: "loading" }
   | { state: "failed"; failure: SaveFailure }
-  | { state: "view"; project: SavedProject; editToken: string | null }
+  | { state: "view"; project: SavedProject; editToken: string | null; canEdit: boolean }
   | { state: "edit"; initial: EditableProject };
+
+/** Owner (signed in) or the browser holding an anonymous project's key can edit; anyone else views. */
+function viewState(project: SavedProject): Load {
+  const editToken = project.ownedByYou ? null : editTokenFor(project.id);
+  return { state: "view", project, editToken, canEdit: project.ownedByYou || editToken !== null };
+}
 
 /** /p/{id}: a saved project opened from its link (mockup 11). */
 export function SavedProjectPage({ id }: { id: string }) {
@@ -33,7 +39,7 @@ export function SavedProjectPage({ id }: { id: string }) {
       if (cancelled) return;
       setLoad(
         result.ok
-          ? { state: "view", project: result.value, editToken: editTokenFor(result.value.id) }
+          ? viewState(result.value)
           : { state: "failed", failure: result.failure },
       );
     });
@@ -49,11 +55,13 @@ export function SavedProjectPage({ id }: { id: string }) {
       <ReferenceDataProvider version={load.project.datasetVersion}>
         <SavedProjectView
           project={load.project}
-          canEdit={load.editToken !== null}
-          onEdit={() => setLoad({ state: "edit", initial: { project: load.project, editToken: load.editToken } })}
+          canEdit={load.canEdit}
+          onEdit={() =>
+            setLoad({ state: "edit", initial: { project: load.project, mode: "edit", editToken: load.editToken } })
+          }
           onCopy={() => {
             window.history.replaceState(null, "", "/");
-            setLoad({ state: "edit", initial: { project: load.project, editToken: null } });
+            setLoad({ state: "edit", initial: { project: load.project, mode: "copy", editToken: null } });
           }}
         />
       </ReferenceDataProvider>
