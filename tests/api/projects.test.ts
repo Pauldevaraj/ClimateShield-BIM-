@@ -49,6 +49,7 @@ function stored(id: string, snapshot: InputSnapshot, dataset: LoadedDataset, tok
       createdAt: store.get(id)?.project.createdAt ?? now,
       updatedAt: now,
     },
+    assessmentId: crypto.randomUUID(),
     savedAt: now,
     datasetVersion: dataset.version,
     datasetVersionId: dataset.id,
@@ -122,6 +123,7 @@ beforeEach(() => {
         const copy = structuredClone(source) as StoredProject & { tokenHash: string | null };
         copy.project = { ...copy.project, id, name: actual.copyName(source.project.name), ownerId, editTokenHash: null };
         copy.tokenHash = null;
+        copy.assessmentId = crypto.randomUUID();
         store.set(id, copy);
         return id;
       }),
@@ -132,6 +134,7 @@ beforeEach(() => {
           total: mine.length,
           items: mine.slice((page - 1) * pageSize, page * pageSize).map((row) => ({
             id: row.project.id,
+            assessmentId: row.assessmentId,
             name: row.project.name,
             location: row.project.location,
             buildingType: row.project.buildingType,

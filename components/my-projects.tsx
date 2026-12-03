@@ -16,10 +16,13 @@ import { AppChrome } from "@/components/climate-shield-app";
 import { useReferenceData } from "@/components/reference-data-provider";
 import { RiskBadge } from "@/components/risk-badge";
 import { useAccount } from "@/lib/account";
+import { reportFailureMessage, saveFile } from "@/components/export-pdf-button";
+import { useOnline } from "@/components/save-bar";
 import {
   deleteOwnedProject,
   duplicateProject,
   fetchProjectList,
+  fetchReport,
   projectPath,
   renameProject,
   type ApiResult,
@@ -155,6 +158,20 @@ function ProjectListView() {
   const list = loaded?.result.ok ? loaded.result.value : null;
   const refresh = () => setReload((n) => n + 1);
 
+  const exportPdf = async (project: ProjectSummary) => {
+    setOpenMenu(null);
+    setBusy(true);
+    setAnnouncement({ kind: "ok", text: `Preparing the PDF for "${project.name}"…` });
+    const result = await fetchReport(project.assessmentId);
+    setBusy(false);
+    if (result.ok) {
+      saveFile(result.value.blob, result.value.fileName);
+      setAnnouncement({ kind: "ok", text: `Downloaded the PDF for "${project.name}".` });
+    } else {
+      setAnnouncement({ kind: "error", text: `Couldn't export "${project.name}". ${reportFailureMessage(result.failure)}` });
+    }
+  };
+
   const duplicate = async (project: ProjectSummary) => {
     setOpenMenu(null);
     setBusy(true);
@@ -273,6 +290,7 @@ function ProjectListView() {
             setOpenMenu={setOpenMenu}
             onRename={(project, returnFocus) => setDialog({ kind: "rename", project, returnFocus })}
             onDuplicate={duplicate}
+            onExport={exportPdf}
             onDelete={(project, returnFocus) => setDialog({ kind: "delete", project, returnFocus })}
           />
           {list.total > list.pageSize && (
@@ -359,6 +377,7 @@ interface RowActions {
   setOpenMenu: (id: string | null) => void;
   onRename: (project: ProjectSummary, returnFocus: HTMLElement | null) => void;
   onDuplicate: (project: ProjectSummary) => void;
+  onExport: (project: ProjectSummary) => void;
   onDelete: (project: ProjectSummary, returnFocus: HTMLElement | null) => void;
 }
 
@@ -469,8 +488,10 @@ function RowButtons({
   setOpenMenu,
   onRename,
   onDuplicate,
+  onExport,
   onDelete,
 }: { project: ProjectSummary; wide?: boolean } & RowActions) {
+  const online = useOnline();
   const menuId = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -540,6 +561,16 @@ function RowButtons({
             <li>
               <button type="button" className={item} onClick={() => onDuplicate(project)}>
                 Duplicate
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className={cn(item, "disabled:opacity-60")}
+                onClick={() => onExport(project)}
+                disabled={!online}
+              >
+                Export PDF{!online && <span className="ml-1 text-xs">(needs a connection)</span>}
               </button>
             </li>
             <li>

@@ -22,6 +22,8 @@ import { assessments, datasetVersions, projects } from "@/lib/server/schema";
 
 export interface StoredProject {
   project: typeof projects.$inferSelect;
+  /** The newest assessment (the shown result). */
+  assessmentId: string;
   savedAt: Date;
   datasetVersion: string;
   datasetVersionId: string;
@@ -80,6 +82,7 @@ export async function findProject(db: Database, id: string): Promise<StoredProje
   if (!project) return null;
   const [latest] = await db
     .select({
+      assessmentId: assessments.id,
       savedAt: assessments.createdAt,
       datasetVersion: datasetVersions.version,
       datasetVersionId: assessments.datasetVersionId,
@@ -171,6 +174,7 @@ const ORDER_BY: Record<ProjectSort, ReturnType<typeof sql>> = {
 
 type SummaryRow = {
   id: string;
+  assessment_id: string;
   name: string;
   location: ProjectSummary["location"];
   building_type: ProjectSummary["buildingType"];
@@ -190,11 +194,11 @@ export async function listProjects(
 ): Promise<{ items: ProjectSummary[]; total: number }> {
   const [rows, counted] = await Promise.all([
     db.execute<SummaryRow>(sql`
-      select p.id, p.name, p.location, p.building_type, a.created_at as saved_at, dv.version as dataset_version,
+      select p.id, a.id as assessment_id, p.name, p.location, p.building_type, a.created_at as saved_at, dv.version as dataset_version,
              a.result_snapshot->'assessment'->'overall' as overall
       from ${projects} p
       join lateral (
-        select created_at, dataset_version_id, result_snapshot from ${assessments}
+        select id, created_at, dataset_version_id, result_snapshot from ${assessments}
         where project_id = p.id order by created_at desc limit 1
       ) a on true
       join ${datasetVersions} dv on dv.id = a.dataset_version_id
@@ -210,6 +214,7 @@ export async function listProjects(
     total: counted.rows[0]?.total ?? 0,
     items: rows.rows.map((r) => ({
       id: r.id,
+      assessmentId: r.assessment_id,
       name: r.name,
       location: r.location,
       buildingType: r.building_type,
@@ -234,6 +239,7 @@ export function toSavedProject(
   const { assessment } = stored.resultSnapshot;
   return {
     id: stored.project.id,
+    assessmentId: stored.assessmentId,
     input: { ...stored.inputSnapshot.input, projectName: name },
     appliedHazards: stored.inputSnapshot.appliedHazards,
     createdAt: stored.project.createdAt.toISOString(),
@@ -247,4 +253,34 @@ export function toSavedProject(
     disclaimer,
     ownedByYou: viewerId !== null && stored.project.ownerId === viewerId,
   };
+}
+
+/** One stored assessment and its project, for the PDF report (ticket 16). */
+export interface StoredAssessment {
+  project: typeof projects.$inferSelect;
+  assessmentId: string;
+  savedAt: Date;
+  datasetVersion: string;
+  datasetVersionId: string;
+  inputSnapshot: InputSnapshot;
+  resultSnapshot: ResultSnapshot;
+}
+
+export async function findAssessment(db: Database, assessmentId: string): Promise<StoredAssessment | null> {
+  const [row] = await db
+    .select({
+      project: projects,
+      assessmentId: assessments.id,
+      savedAt: assessments.createdAt,
+      datasetVersion: datasetVersions.version,
+      datasetVersionId: assessments.datasetVersionId,
+      inputSnapshot: assessments.inputSnapshot,
+      resultSnapshot: assessments.resultSnapshot,
+    })
+    .from(assessments)
+    .innerJoin(projects, eq(assessments.projectId, projects.id))
+    .innerJoin(datasetVersions, eq(assessments.datasetVersionId, datasetVersions.id))
+    .where(eq(assessments.id, assessmentId))
+    .limit(1);
+  return row ?? null;
 }

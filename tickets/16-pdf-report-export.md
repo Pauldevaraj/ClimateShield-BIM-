@@ -19,12 +19,16 @@ Export a saved assessment as a PDF report.
 - `GET /api/v1/assessments/:id/report.pdf` generated server-side from the stored snapshot, so the report matches what was on screen.
 - Generated with `@react-pdf/renderer` (decided, §16.3); the scenario chart is drawn as SVG on the server, with no headless browser.
 
+## Status (3 December 2026)
+
+Built: `GET /api/v1/assessments/{id}/report.pdf` (A4, two pages, `@react-pdf/renderer` 4.9.0, built-in Helvetica, chart as SVG), the Export PDF button on a saved project and in the My projects ⋯ menu, off while offline with the reason. Every number comes from the stored snapshot (tested); labels and the version come from the assessment's own dataset version. Not built: exporting from the editing screen before saving ("an unsaved project is saved first"); save, then export from the saved project.
+
 ## Acceptance criteria
-- [ ] The PDF matches mockup screen 25.
-- [ ] The PDF matches the approved layout and the on-screen numbers.
-- [ ] The disclaimer and dataset version appear on every page.
-- [ ] A report for a past assessment uses that assessment's dataset version.
-- [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
+- [x] The PDF matches mockup screen 25.
+- [x] The PDF matches the approved layout and the on-screen numbers.
+- [x] The disclaimer and dataset version appear on every page.
+- [x] A report for a past assessment uses that assessment's dataset version.
+- [x] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 
 ## Depends on
 #9, #10, #11, #12
