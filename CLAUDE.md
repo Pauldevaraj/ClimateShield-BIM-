@@ -16,10 +16,10 @@ Read this before every task. If a rule and a request disagree, stop and ask.
 5. **Interventions change vulnerability only.** Hazard severity and exposure stay fixed. Offer an intervention only when it actually lowers vulnerability; otherwise explain why (see architecture §9).
 6. **All data is labelled synthetic.** Never cite MetMalaysia, JPS/DID, NAHRIM or JKR as the source of values. They may be named only as *potential* validation sources. The demonstration notice is always visible.
 7. **No new services, libraries or secrets without asking.**
-   - Already approved (architecture §16.3), for use **on `main` only** and only within the ticket that needs them: Neon Postgres (Singapore, `ap-southeast-1`), Drizzle ORM with the Neon serverless driver, Neon Auth, Vercel Firewall rate limits, Vercel's built-in logs, `zod` for shared validation, and the development tools `drizzle-kit`, `pg` and `tsx`.
+   - Already approved (architecture §16.3), for use **on `main` only** and only within the ticket that needs them: Neon Postgres (Singapore, `ap-southeast-1`), Drizzle ORM with the Neon serverless driver, Neon Auth, Vercel Firewall rate limits, Vercel's built-in logs, `zod` for shared validation, and the development tools `drizzle-kit`, `pg` and `tsx`. Approved 3 December 2026 for their tickets: private Vercel Blob in Singapore and `web-ifc` (#17), `@react-pdf/renderer` (#18), Resend as Neon Auth's SMTP sender (#15). The map (#19) uses no outside service.
    - Anything else (another database, auth provider, paid API, monitoring service or npm package) needs the owner's OK first.
    - Secrets live in environment variables (Vercel or a local `.env` file that git ignores). Never commit them, print them or paste them into chat.
-   - Open decisions in §16.3 (for example, data retention) are the owner's to make. Don't decide them in code.
+   - Open decisions in §16.3 and §16.4 are the owner's to make. Don't decide them in code.
 8. **One ticket per branch.** Any scoring change comes with tests. Before committing, explain each change in plain English.
 
 ## The demo freeze (architecture §16.2)
