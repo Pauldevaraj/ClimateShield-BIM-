@@ -14,4 +14,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # typecheck → lint → test (domain + API) → build. Needs no environment variables.
       - run: npm run check
+      # Starts the built server: checks it refuses to start without APP_ENV,
+      # and that GET /api/v1/health answers 200 when configured.
+      - run: npm run smoke:api

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "smoke:api": "node scripts/smoke-api.mjs"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.17",
