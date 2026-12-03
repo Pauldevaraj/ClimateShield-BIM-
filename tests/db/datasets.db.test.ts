@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { climateDataset, DataValidationError, interventionRules, vulnerabilityRules } from "@/lib/data";
 import {
   DatasetError,
+  findDatasetVersion,
   getLiveDataset,
+  getLiveVersionInfo,
   importDataset,
   loadDatasetVersion,
   promoteDataset,
@@ -170,6 +172,15 @@ describe.skipIf(!url)("dataset import and promotion (database)", () => {
         [b.id, a.id],
       ]);
       expect(log[0].databaseRole).toBeTruthy();
+    }));
+
+  it("looks up the live version and a version by name without loading data", () =>
+    inRollback(async (tx) => {
+      const a = await importDataset(tx, variant("test-lookup"));
+      expect(await findDatasetVersion(tx, "test-lookup")).toMatchObject({ id: a.id, checksum: a.checksum, isLive: false });
+      expect(await findDatasetVersion(tx, "test-none")).toBeNull();
+      await promoteDataset(tx, "test-lookup", "vitest");
+      expect(await getLiveVersionInfo(tx)).toMatchObject({ id: a.id, version: "test-lookup", isLive: true });
     }));
 
   it("refuses to promote a version that was never imported", () =>

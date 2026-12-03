@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, Pencil, ShieldCheck } from "lucide-react";
 import { AssumptionsPanel } from "@/components/assumptions-panel";
 import { ProjectForm, type FormDraft } from "@/components/project-form";
+import { ReferenceDataProvider, useReferenceData } from "@/components/reference-data-provider";
 import { Recommendations } from "@/components/recommendations";
 import { RiskDashboard } from "@/components/risk-dashboard";
 import { ScenarioChart } from "@/components/scenario-chart";
-import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/data";
 import { DEMO_PROJECT } from "@/lib/demo-project";
 import { buildRecommendations, compareInterventions } from "@/lib/recommendations";
 import { assessAcrossHorizons, assessProject } from "@/lib/risk-engine";
@@ -28,17 +28,29 @@ function toDraft(input: ProjectInput): FormDraft {
   };
 }
 
+/** The page: the screen below, with the live reference data (ticket 19). */
+export function ClimateShieldApp() {
+  return (
+    <ReferenceDataProvider>
+      <ClimateShieldScreen />
+    </ReferenceDataProvider>
+  );
+}
+
 /**
  * Owns all interactive state (the raw form draft and the applied interventions).
- * Everything else is derived on each render from the pure domain functions,
- * so results can never go stale.
+ * Everything else is derived on each render from the pure domain functions and
+ * the reference data, so results can never go stale.
  */
-export function ClimateShieldApp() {
+function ClimateShieldScreen() {
+  const {
+    data: { climate: climateDataset, vulnerability: vulnerabilityRules, interventions: interventionRules },
+  } = useReferenceData();
   const [draft, setDraft] = useState<FormDraft>(() => toDraft(DEMO_PROJECT));
   const [appliedHazards, setAppliedHazards] = useState<HazardId[]>([]);
   const [inputsOpenOnMobile, setInputsOpenOnMobile] = useState(false);
 
-  const validation = useMemo(() => validateProjectInput(draft, vulnerabilityRules), [draft]);
+  const validation = useMemo(() => validateProjectInput(draft, vulnerabilityRules), [draft, vulnerabilityRules]);
   const input = validation.ok ? validation.value : null;
 
   const derived = useMemo(() => {
@@ -50,7 +62,7 @@ export function ClimateShieldApp() {
       recommendations: buildRecommendations(assessment, interventionRules),
       scenario: compareInterventions(input, appliedHazards, climateDataset, vulnerabilityRules, interventionRules),
     };
-  }, [input, appliedHazards]);
+  }, [input, appliedHazards, climateDataset, vulnerabilityRules, interventionRules]);
 
   const errors = validation.ok ? {} : validation.errors;
 

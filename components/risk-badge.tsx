@@ -1,4 +1,4 @@
-import { bandLabel } from "@/lib/data";
+import { useReferenceData } from "@/components/reference-data-provider";
 import type { RiskBand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,7 @@ export function RiskBadge({
   /** Optional text shown instead of the band name, e.g. "Flooding 64"; the band is still announced. */
   label?: string;
 }) {
+  const { bandLabel } = useReferenceData();
   if (band === null) {
     return (
       <span
