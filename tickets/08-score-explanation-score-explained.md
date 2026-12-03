@@ -22,9 +22,11 @@ Show how each hazard score was worked out, for live results and for saved projec
 
 ## Acceptance criteria
 - [ ] Opening the explanation for any hazard matches the mockup, live and for a saved project.
-- [ ] The three inputs multiply to the shown raw score for every hazard (test).
+- [x] The three inputs multiply to the shown raw score for every hazard (test).
 - [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 - [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
+
+**Status (3 December 2026).** The backend part is built: `calculateSnapshot` (lib/snapshot.ts) stores it with every save, tested in tests/snapshot.test.ts, tests/parity.test.ts and tests/api/projects.test.ts. The screen already matched its mockup in the MVP; the remaining boxes are ticked after checking the preview.
 
 ## Depends on
 #9

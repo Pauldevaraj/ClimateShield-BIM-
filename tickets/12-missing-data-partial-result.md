@@ -22,9 +22,11 @@ Keep the 'unavailable, never zero' rule working from the database through to the
 
 ## Acceptance criteria
 - [ ] With humidity severity set to NULL in a development dataset, the screen matches mockup 6, live and after saving.
-- [ ] No API response or stored snapshot contains a 0 score for missing data (contract test).
+- [x] No API response or stored snapshot contains a 0 score for missing data (contract test).
 - [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 - [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
+
+**Status (3 December 2026).** The backend part is built: `calculateSnapshot` (lib/snapshot.ts) stores it with every save, tested in tests/snapshot.test.ts, tests/parity.test.ts and tests/api/projects.test.ts. The screen already matched its mockup in the MVP; the remaining boxes are ticked after checking the preview.
 
 ## Depends on
 #6, #9, #21

@@ -1954,11 +1954,264 @@
         ],
         "additionalProperties": false
       },
+      "Recommendation": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "hazard": {
+            "type": "string",
+            "enum": [
+              "extreme-rainfall",
+              "flooding",
+              "extreme-heat",
+              "humidity",
+              "strong-winds"
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "low",
+              "moderate",
+              "high",
+              "very-high"
+            ]
+          },
+          "rule": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "hazard": {
+                "type": "string",
+                "enum": [
+                  "extreme-rainfall",
+                  "flooding",
+                  "extreme-heat",
+                  "humidity",
+                  "strong-winds"
+                ]
+              },
+              "characteristic": {
+                "type": "string",
+                "enum": [
+                  "floorElevation",
+                  "drainageAdequacy",
+                  "roofWindResistance",
+                  "thermalEnvelope",
+                  "moistureResistance"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "rationale": {
+                "type": "string"
+              },
+              "upgrade": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "assumption": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "hazard",
+              "characteristic",
+              "title",
+              "description",
+              "rationale",
+              "upgrade",
+              "assumption"
+            ],
+            "additionalProperties": false
+          },
+          "currentOption": {
+            "type": "string"
+          },
+          "proposedOption": {
+            "type": "string"
+          },
+          "canImprove": {
+            "type": "boolean"
+          },
+          "vulnerabilityBefore": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vulnerabilityAfter": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "blockedReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "best-category",
+                  "criticality-cap",
+                  "unavailable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rank",
+          "hazard",
+          "score",
+          "band",
+          "rule",
+          "currentOption",
+          "proposedOption",
+          "canImprove",
+          "vulnerabilityBefore",
+          "vulnerabilityAfter",
+          "blockedReason"
+        ],
+        "additionalProperties": false
+      },
+      "SnapshotExplanation": {
+        "type": "object",
+        "properties": {
+          "datasetVersion": {
+            "type": "string"
+          },
+          "datasetStatus": {
+            "type": "string",
+            "const": "synthetic-demonstration"
+          },
+          "criticalityAdjustment": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "locationProvenance": {
+            "type": "string"
+          },
+          "hazards": {
+            "minItems": 5,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hazard": {
+                  "type": "string",
+                  "enum": [
+                    "extreme-rainfall",
+                    "flooding",
+                    "extreme-heat",
+                    "humidity",
+                    "strong-winds"
+                  ]
+                },
+                "characteristic": {
+                  "type": "string",
+                  "enum": [
+                    "floorElevation",
+                    "drainageAdequacy",
+                    "roofWindResistance",
+                    "thermalEnvelope",
+                    "moistureResistance"
+                  ]
+                },
+                "option": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "baseVulnerability": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "hazard",
+                "characteristic",
+                "option",
+                "baseVulnerability"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "datasetVersion",
+          "datasetStatus",
+          "criticalityAdjustment",
+          "locationProvenance",
+          "hazards"
+        ],
+        "additionalProperties": false
+      },
       "ResultSnapshot": {
         "type": "object",
         "properties": {
           "assessment": {
             "$ref": "#/components/schemas/Assessment"
+          },
+          "designLifeEndYear": {
+            "type": "integer",
+            "minimum": 2026,
+            "maximum": 9007199254740991
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recommendation"
+            }
+          },
+          "explanation": {
+            "$ref": "#/components/schemas/SnapshotExplanation"
           },
           "scenarioSweep": {
             "type": "object",
@@ -2076,6 +2329,9 @@
         },
         "required": [
           "assessment",
+          "designLifeEndYear",
+          "recommendations",
+          "explanation",
           "scenarioSweep",
           "interventionComparison"
         ],

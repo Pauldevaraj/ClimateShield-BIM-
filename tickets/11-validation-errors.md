@@ -22,9 +22,11 @@ Show validation errors, from the form and from the server on save, in the same p
 
 ## Acceptance criteria
 - [ ] Each invalid case in the mockup shows the same message on the same field, whether caught in the browser or by the server.
-- [ ] Nothing is saved while input is invalid.
+- [x] Nothing is saved while input is invalid.
 - [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 - [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
+
+**Status (3 December 2026).** The backend part is built: `calculateSnapshot` (lib/snapshot.ts) stores it with every save, tested in tests/snapshot.test.ts, tests/parity.test.ts and tests/api/projects.test.ts. The screen already matched its mockup in the MVP; the remaining boxes are ticked after checking the preview.
 
 ## Depends on
 #7, #9

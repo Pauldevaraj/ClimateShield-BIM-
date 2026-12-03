@@ -175,6 +175,23 @@ describe("POST /api/v1/projects", () => {
     expect(store.size).toBe(0);
   });
 
+  it("with a data gap, stores humidity as unavailable and the response has no 0 score (ticket 12)", async () => {
+    const climate = structuredClone(climateDataset);
+    for (const loc of climate.locations) loc.severity["2050"].humidity = null;
+    live = { ...LIVE, data: { ...LIVE.data, climate } };
+    const api = await routes();
+    const res = await api.post(SAVE);
+    const body = await res.clone().json();
+    expect(res.status).toBe(201);
+    expect(contract("POST", "/api/v1/projects")[201].body!.safeParse(body).success).toBe(true);
+    expect(body.data.result.assessment.hazards.find((h: { hazard: string }) => h.hazard === "humidity")).toEqual({
+      status: "unavailable",
+      hazard: "humidity",
+      missing: ["severity"],
+    });
+    expect(await res.text()).not.toMatch(/"score":0[,}]/);
+  });
+
   it("503 when no dataset version is live", async () => {
     live = null;
     const api = await routes();

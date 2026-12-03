@@ -22,9 +22,11 @@ Keep the scenario chart live in the browser and store the scenario sweep with ea
 
 ## Acceptance criteria
 - [ ] The chart matches the mockup for the demo project at 2075.
-- [ ] The stored sweep equals the browser sweep for the same input and dataset version (parity test in #8).
+- [x] The stored sweep equals the browser sweep for the same input and dataset version (parity test in #8).
 - [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 - [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
+
+**Status (3 December 2026).** The backend part is built: `calculateSnapshot` (lib/snapshot.ts) stores it with every save, tested in tests/snapshot.test.ts, tests/parity.test.ts and tests/api/projects.test.ts. The screen already matched its mockup in the MVP; the remaining boxes are ticked after checking the preview.
 
 ## Depends on
 #9
