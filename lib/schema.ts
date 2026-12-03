@@ -58,6 +58,27 @@ const asObject = (value: unknown): Record<string, unknown> =>
 const preprocess = <T>(fn: (value: unknown) => unknown, schema: z.ZodMiniType<T>) =>
   z.pipe(z.transform(fn), schema);
 
+/**
+ * The project name rule: trimmed, then 1–100 characters; anything but a
+ * string counts as empty. Shared by the form, saving (POST/PUT) and renaming
+ * (PATCH), so the three can never disagree.
+ */
+export const projectNameSchema = preprocess(
+  (v) => (typeof v === "string" ? v.trim() : ""),
+  z
+    .string()
+    .check(
+      z.minLength(1, { error: VALIDATION_MESSAGES.projectNameMissing }),
+      z.maxLength(PROJECT_NAME_MAX_LENGTH, { error: VALIDATION_MESSAGES.projectNameTooLong }),
+    ),
+);
+
+/** Validates a project name on its own (used by rename). Never throws. */
+export function validateProjectName(raw: unknown): { ok: true; value: string } | { ok: false; message: string } {
+  const result = projectNameSchema.safeParse(raw);
+  return result.success ? { ok: true, value: result.data } : { ok: false, message: result.error.issues[0].message };
+}
+
 /** Builds the schema for one set of vulnerability rules (their option ids per characteristic). */
 function buildSchema(rules: VulnerabilityRules, unknownFields: UnknownFields): z.ZodMiniType<ProjectInput> {
   const object = <T extends z.core.$ZodLooseShape>(shape: T) =>
@@ -82,15 +103,7 @@ function buildSchema(rules: VulnerabilityRules, unknownFields: UnknownFields): z
     asObject,
     object({
       // Trimmed before checking; anything but a string counts as empty.
-      projectName: preprocess(
-        (v) => (typeof v === "string" ? v.trim() : ""),
-        z
-          .string()
-          .check(
-            z.minLength(1, { error: VALIDATION_MESSAGES.projectNameMissing }),
-            z.maxLength(PROJECT_NAME_MAX_LENGTH, { error: VALIDATION_MESSAGES.projectNameTooLong }),
-          ),
-      ),
+      projectName: projectNameSchema,
       location: z.enum(LOCATION_IDS, { error: VALIDATION_MESSAGES.location }),
       buildingType: z.enum(BUILDING_TYPES, { error: VALIDATION_MESSAGES.buildingType }),
       // Form selects submit strings; "50" and 50 are the same lifespan.

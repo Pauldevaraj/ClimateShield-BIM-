@@ -4,9 +4,10 @@
  */
 import { passwordProblem } from "@/lib/auth/password";
 import { apiError } from "@/lib/server/api-response";
+import { readJsonBody } from "@/lib/server/json-body";
 
-/** Sign-up and reset bodies are a few hundred characters; anything far larger is refused. */
-const MAX_BODY_CHARS = 10_000;
+/** Sign-up and reset bodies are a few hundred bytes; anything far larger is refused. */
+const MAX_BODY_BYTES = 10_000;
 
 /** The routes that set a password, and the body field that carries it. */
 const PASSWORD_FIELDS: Record<string, string> = {
@@ -19,17 +20,14 @@ const PASSWORD_FIELDS: Record<string, string> = {
 export async function checkPassword(request: Request, path: string[]): Promise<Request | Response> {
   const field = request.method === "POST" ? PASSWORD_FIELDS[path.join("/").toLowerCase()] : undefined;
   if (!field) return request;
-  const text = await request.text();
-  if (text.length > MAX_BODY_CHARS) return apiError(413, "payload_too_large", "The request is too large.");
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    body = null;
-  }
-  const password = body && typeof body === "object" ? (body as Record<string, unknown>)[field] : undefined;
+  // Read a copy through the shared body reader (ticket 20): stream-limited (413),
+  // application/json only (415), a JSON object (400). The original body is
+  // forwarded to Neon Auth byte for byte.
+  const body = await readJsonBody(request.clone(), { maxBytes: MAX_BODY_BYTES });
+  if (!body.ok) return body.response;
+  const password = body.value[field];
   const problem = typeof password === "string" ? passwordProblem(password) : "Enter a password.";
   if (problem) return apiError(422, "validation_failed", problem, { password: problem });
-  return new Request(request, { body: text });
+  return request;
 }
 

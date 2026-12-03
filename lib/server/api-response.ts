@@ -18,8 +18,6 @@ export type ApiErrorCode =
   | "payload_too_large"
   | "unsupported_media_type"
   | "validation_failed"
-  | "payload_too_large"
-  | "unsupported_media_type"
   | "internal_error"
   | "service_unavailable";
 

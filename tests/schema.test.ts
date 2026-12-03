@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { vulnerabilityRules } from "@/lib/data";
 import { DEMO_PROJECT } from "@/lib/demo-project";
-import { projectInputSchema, VALIDATION_MESSAGES, validateProjectInput } from "@/lib/schema";
+import { projectInputSchema, VALIDATION_MESSAGES, validateProjectInput, validateProjectName } from "@/lib/schema";
 import { INVALID_CASES, VALID_CASES } from "./fixtures/validation-cases";
 
 describe("validateProjectInput (client use)", () => {
@@ -51,5 +51,20 @@ describe("validateProjectInput (client use)", () => {
   it("builds the schema once per rules object", () => {
     expect(projectInputSchema(vulnerabilityRules)).toBe(projectInputSchema(vulnerabilityRules));
     expect(projectInputSchema(structuredClone(vulnerabilityRules))).not.toBe(projectInputSchema(vulnerabilityRules));
+  });
+});
+
+// Rename (PATCH /api/v1/projects/{id}) checks the name on its own; it must
+// give exactly the answer the whole-input check gives for the same name.
+describe("validateProjectName (rename)", () => {
+  const names = [...VALID_CASES, ...INVALID_CASES]
+    .map(({ raw }) => (raw as Record<string, unknown> | null)?.projectName)
+    .concat(["  Annex B  ", "a".repeat(100), "a".repeat(101), "", "   ", 7, null, undefined]);
+
+  it.each(names.map((name) => [name]))("agrees with validateProjectInput for %p", (name) => {
+    const whole = validateProjectInput({ ...DEMO_PROJECT, projectName: name }, vulnerabilityRules);
+    const alone = validateProjectName(name);
+    if (whole.ok) expect(alone).toEqual({ ok: true, value: whole.value.projectName });
+    else expect(alone).toEqual({ ok: false, message: whole.errors.projectName });
   });
 });

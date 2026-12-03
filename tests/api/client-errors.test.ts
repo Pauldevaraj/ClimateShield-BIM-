@@ -87,6 +87,11 @@ describe("POST /api/v1/client-errors", () => {
     expect((await incomplete.json()).error.fields.message).toBeTruthy();
     const big = await post(JSON.stringify({ message: "x".repeat(MAX_CLIENT_ERROR_BYTES) }));
     expect(big.status).toBe(413);
+    // The shared body reader (ticket 05): exact media type, JSON objects only.
+    expect((await post("{}", "application/jsonp")).status).toBe(415);
+    expect((await post("[1]")).status).toBe(400);
+    const incompleteBody = await post(JSON.stringify({ kind: "error" }));
+    expect((await incompleteBody.json()).error.code).toBe("validation_failed");
     expect(lines.some((l) => l.msg === "browser error")).toBe(false);
   });
 });

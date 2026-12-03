@@ -104,6 +104,54 @@ describe.skipIf(!url)("API against a real database", () => {
     expect((await item.GET(send("GET", `/api/v1/projects/${id}`), ctx(id))).status).toBe(404);
   });
 
+  it("invalid input to POST, PUT and PATCH: 422 with per-field errors and nothing written (ticket 05)", async () => {
+    const collection = await import("@/app/api/v1/projects/route");
+    const item = await import("@/app/api/v1/projects/[id]/route");
+    const { getDb } = await import("@/lib/server/db");
+    const { projects, assessments } = await import("@/lib/server/schema");
+    const { eq } = await import("drizzle-orm");
+    const db = getDb();
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const send = (method: string, url: string, body: unknown, token?: string) =>
+      new Request(`http://localhost${url}`, {
+        method,
+        headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+    // A unique name, so other test files writing in parallel can't change the count.
+    const name = `ticket-05 ${crypto.randomUUID()}`;
+    const bad = { ...DEMO_PROJECT, projectName: name, characteristics: { ...DEMO_PROJECT.characteristics, thermalEnvelope: "nope" } };
+
+    const rejected = await collection.POST(send("POST", "/api/v1/projects", { input: bad, appliedHazards: [] }));
+    expect(rejected.status).toBe(422);
+    expect((await rejected.json()).error.fields).toEqual({ thermalEnvelope: "Select a value for thermal envelope." });
+    expect(await db.$count(projects, eq(projects.name, name))).toBe(0);
+
+    const created = await collection.POST(send("POST", "/api/v1/projects", { input: { ...DEMO_PROJECT, projectName: name }, appliedHazards: [] }));
+    expect(created.status).toBe(201);
+    const { id, editToken } = (await created.json()).data;
+    try {
+      const rowBefore = await db.select().from(projects).where(eq(projects.id, id));
+      const assessmentsBefore = await db.$count(assessments, eq(assessments.projectId, id));
+
+      const put = await item.PUT(send("PUT", `/api/v1/projects/${id}`, { input: { ...bad, horizon: "2999" }, appliedHazards: [] }, editToken), ctx(id));
+      expect(put.status).toBe(422);
+      expect((await put.json()).error.fields).toEqual({
+        horizon: "Select an assessment horizon.",
+        thermalEnvelope: "Select a value for thermal envelope.",
+      });
+
+      const patch = await item.PATCH(send("PATCH", `/api/v1/projects/${id}`, { name: "   " }, editToken), ctx(id));
+      expect(patch.status).toBe(422);
+      expect((await patch.json()).error.fields).toEqual({ name: "Enter a project name." });
+
+      expect(await db.select().from(projects).where(eq(projects.id, id))).toEqual(rowBefore);
+      expect(await db.$count(assessments, eq(assessments.projectId, id))).toBe(assessmentsBefore);
+    } finally {
+      await item.DELETE(send("DELETE", `/api/v1/projects/${id}`, undefined, editToken), ctx(id));
+    }
+  });
+
   it("lists only an owner's projects, sorted and paged, and renames and duplicates without recalculating (ticket 14)", async () => {
     const { getDb } = await import("@/lib/server/db");
     const { liveDataset } = await import("@/lib/server/project-input");

@@ -48,7 +48,9 @@ async function readLimited(body: ReadableStream<Uint8Array>, maxBytes: number): 
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes) {
-        await reader.cancel().catch(() => {});
+        // Not awaited: on a cloned (teed) request, cancel() settles only once
+        // the other copy is cancelled too, which would hang this request.
+        void reader.cancel().catch(() => {});
         return null;
       }
       chunks.push(value);

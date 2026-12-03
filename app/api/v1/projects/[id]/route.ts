@@ -5,7 +5,7 @@ import { disclaimerFor } from "@/lib/server/project-disclaimer";
 import { canView, parseProjectId, PROJECT_NOT_FOUND_MESSAGE, requireChangeRight } from "@/lib/server/project-access";
 import { liveDataset, validationFailed } from "@/lib/server/project-input";
 import { readJsonBody } from "@/lib/server/json-body";
-import { PROJECT_NAME_MAX_LENGTH, VALIDATION_MESSAGES } from "@/lib/schema";
+import { validateProjectName } from "@/lib/schema";
 import {
   deleteProject,
   findProject,
@@ -97,7 +97,7 @@ export const DELETE = withErrorHandling(async (request: Request, context: Contex
  * PATCH /api/v1/projects/{id} (ticket 14): rename, with `{ "name": "…" }` and
  * nothing else. Same rights as PUT. Only the name changes: the stored result
  * is not recalculated and "last assessed" stays as it was. The name follows
- * the form's rule (trimmed, 1–100 characters); a bad one gets 422.
+ * the shared schema's rule (trimmed, 1–100 characters); a bad one gets 422.
  */
 export const PATCH = withErrorHandling(async (request: Request, context: Context) => {
   const found = await load(context);
@@ -107,19 +107,12 @@ export const PATCH = withErrorHandling(async (request: Request, context: Context
 
   const body = await readJsonBody(request, { maxBytes: 1024, allowedFields: ["name"] });
   if (!body.ok) return body.response;
-  const name = typeof body.value.name === "string" ? body.value.name.trim() : "";
-  const problem =
-    name === ""
-      ? VALIDATION_MESSAGES.projectNameMissing
-      : name.length > PROJECT_NAME_MAX_LENGTH
-        ? VALIDATION_MESSAGES.projectNameTooLong
-        : null;
-  if (problem) {
-    return validationFailed({ name: problem });
-  }
+  // The same rule as the form and saving: the shared schema (ticket 05).
+  const name = validateProjectName(body.value.name);
+  if (!name.ok) return validationFailed({ name: name.message });
 
   const db = getDb();
-  await renameProject(db, found.id, name);
+  await renameProject(db, found.id, name.value);
   const stored = await findProject(db, found.id);
   if (!stored) return notFound();
   const live = await getLiveVersionInfo(db);
