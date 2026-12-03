@@ -44,6 +44,9 @@ cp .env.example .env.local
 | `APP_ENV` | Yes | `development`, `preview`, `production`, `test` | Which deployment this is. Reported by the health endpoint. |
 | `DATABASE_URL` | Yes | `postgresql://…` | Neon connection string for the `climateshield_app` role. Secret. |
 | `VERCEL_GIT_COMMIT_SHA` | No | Set by Vercel | Commit reported by the health endpoint. |
+| `NEON_AUTH_BASE_URL` | For accounts | Neon Auth URL of the branch | Sign-in (ticket 13). Without it and the cookie secret, accounts are off and saving stays anonymous. Not secret. |
+| `NEON_AUTH_COOKIE_SECRET` | For accounts | 32+ random characters | Signs the session cookie. Secret. |
+| `CRON_SECRET` | Production | 32+ random characters | Bearer token Vercel Cron sends to the daily deletion job; without it the job is a 404. Secret. |
 | `NEON_API_KEY` | Vercel Preview builds only | Neon API key | Lets a preview's build migrate its own database branch (`npm run vercel:build`, [`docs/operations.md`](./docs/operations.md)). Secret; not needed locally. |
 
 If a required variable is missing or invalid, `npm run dev` and `npm run start` stop immediately with a message naming the variable. `npm run build` needs no variables.

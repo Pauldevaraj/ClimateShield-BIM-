@@ -10,7 +10,7 @@
  * Each save adds an assessment row; the newest one is the project's result.
  */
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { SavedProject } from "@/lib/project-api";
 import { calculateSnapshot, type InputSnapshot, type ResultSnapshot } from "@/lib/snapshot";
 import type { Database } from "@/lib/server/db";
@@ -38,17 +38,22 @@ function projectColumns({ input, appliedHazards }: InputSnapshot) {
   };
 }
 
-/** Saves a new anonymous project. Returns its id and the edit token (only its hash is stored). */
+/**
+ * Saves a new project. With an owner (a signed-in user's id) it belongs to the
+ * account and has no edit token; without one it is anonymous and gets an edit
+ * token (only its hash is stored).
+ */
 export async function createProject(
   db: Database,
   snapshot: InputSnapshot,
   live: LoadedDataset,
-): Promise<{ id: string; editToken: string }> {
+  ownerId: string | null = null,
+): Promise<{ id: string; editToken: string | null }> {
   const id = randomUUID();
-  const { token, hash } = createEditToken();
+  const { token, hash } = ownerId ? { token: null, hash: null } : createEditToken();
   const resultSnapshot = calculateSnapshot(snapshot.input, snapshot.appliedHazards, live.data);
   await db.batch([
-    db.insert(projects).values({ id, ...projectColumns(snapshot), editTokenHash: hash }),
+    db.insert(projects).values({ id, ...projectColumns(snapshot), ownerId, editTokenHash: hash }),
     db.insert(assessments).values({ projectId: id, datasetVersionId: live.id, inputSnapshot: snapshot, resultSnapshot }),
   ]);
   return { id, editToken: token };
@@ -86,6 +91,20 @@ export async function findProject(db: Database, id: string): Promise<StoredProje
   return { project, ...latest };
 }
 
+/** Moves an anonymous project into an account: sets the owner and drops the edit token. */
+export async function claimProject(db: Database, id: string, ownerId: string): Promise<void> {
+  await db
+    .update(projects)
+    .set({ ownerId, editTokenHash: null, updatedAt: new Date() })
+    .where(and(eq(projects.id, id), isNull(projects.ownerId)));
+}
+
+/** Deletes every project of an account (account deletion). Returns how many. */
+export async function deleteProjectsOf(db: Database, ownerId: string): Promise<number> {
+  const deleted = await db.delete(projects).where(eq(projects.ownerId, ownerId)).returning({ id: projects.id });
+  return deleted.length;
+}
+
 /** Deletes the project and (by cascade) its assessments. */
 export async function deleteProject(db: Database, id: string): Promise<void> {
   await db.delete(projects).where(eq(projects.id, id));
@@ -94,7 +113,11 @@ export async function deleteProject(db: Database, id: string): Promise<void> {
 /** What GET, POST and PUT return. Never includes the owner or the token hash. */
 export function toSavedProject(
   stored: StoredProject,
-  { liveDatasetVersion, disclaimer }: { liveDatasetVersion: string | null; disclaimer: string },
+  {
+    liveDatasetVersion,
+    disclaimer,
+    viewerId = null,
+  }: { liveDatasetVersion: string | null; disclaimer: string; viewerId?: string | null },
 ): SavedProject {
   return {
     id: stored.project.id,
@@ -106,5 +129,6 @@ export function toSavedProject(
     liveDatasetVersion,
     result: stored.resultSnapshot,
     disclaimer,
+    ownedByYou: viewerId !== null && stored.project.ownerId === viewerId,
   };
 }

@@ -11,6 +11,7 @@ import { describeError, log, pathOf, requestIdFor, runWithRequestId } from "@/li
 
 export type ApiErrorCode =
   | "bad_request"
+  | "unauthorized"
   | "forbidden"
   | "not_found"
   | "method_not_allowed"

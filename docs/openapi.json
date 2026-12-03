@@ -241,6 +241,130 @@
         }
       }
     },
+    "/api/v1/projects/{id}/claim": {
+      "post": {
+        "summary": "Move a project this browser saved anonymously into the signed-in account, proven with its edit token (Authorization: Bearer). The token stops working.",
+        "responses": {
+          "200": {
+            "description": "Claimed (or already yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProjectEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cross-origin write (proxy.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or another account's project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/account": {
+      "delete": {
+        "summary": "Delete the signed-in user's account in Neon Auth, then their projects (PDPA).",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in is too old: sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cross-origin write (proxy.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Neon Auth couldn't delete the account right now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/retention": {
       "get": {
         "summary": "Daily deletion job, called by Vercel Cron with the CRON_SECRET bearer token. Anything else gets a 404.",
@@ -305,6 +429,16 @@
               }
             }
           },
+          "401": {
+            "description": "Accounts are on and nobody is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "A cross-origin write (proxy.ts)",
             "content": {
@@ -359,7 +493,7 @@
             }
           },
           "503": {
-            "description": "No live dataset version",
+            "description": "No live dataset version, or (production) accounts are not configured",
             "content": {
               "application/json": {
                 "schema": {
@@ -2427,6 +2561,9 @@
           "disclaimer": {
             "type": "string",
             "minLength": 1
+          },
+          "ownedByYou": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2438,7 +2575,8 @@
           "datasetVersion",
           "liveDatasetVersion",
           "result",
-          "disclaimer"
+          "disclaimer",
+          "ownedByYou"
         ],
         "additionalProperties": false
       },
@@ -2493,9 +2631,19 @@
             "type": "string",
             "minLength": 1
           },
+          "ownedByYou": {
+            "type": "boolean"
+          },
           "editToken": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{43}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2508,6 +2656,7 @@
           "liveDatasetVersion",
           "result",
           "disclaimer",
+          "ownedByYou",
           "editToken"
         ],
         "additionalProperties": false
@@ -2572,6 +2721,18 @@
         ],
         "additionalProperties": false
       },
+      "SavedProjectEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SavedProject"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "RetentionResultEnvelope": {
         "type": "object",
         "properties": {
@@ -2589,18 +2750,6 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/CreatedProject"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "additionalProperties": false
-      },
-      "SavedProjectEnvelope": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/SavedProject"
           }
         },
         "required": [

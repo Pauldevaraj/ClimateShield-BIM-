@@ -386,14 +386,15 @@ const savedProjectShape = {
   liveDatasetVersion: z.string().nullable(),
   result: ResultSnapshot,
   disclaimer: z.string().min(1),
+  ownedByYou: z.boolean(),
 };
 
 export const SavedProject = named("SavedProject", z.object(savedProjectShape).strict());
 
 export const CreatedProject = named(
   "CreatedProject",
-  z.object({ ...savedProjectShape, editToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict(),
-  "The edit token is returned once, here. Send it as Authorization: Bearer <token> to change or delete the project.",
+  z.object({ ...savedProjectShape, editToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/).nullable() }).strict(),
+  "An anonymous save's edit token is returned once, here: send it as Authorization: Bearer <token> to change or delete the project. A project saved while signed in belongs to the account and has no token (null).",
 );
 
 // ---------------------------------------------------------------------------
@@ -487,6 +488,32 @@ export const ENDPOINTS: EndpointContract[] = [
     },
   },
   {
+    method: "POST",
+    path: "/api/v1/projects/{id}/claim",
+    routeFile: "app/api/v1/projects/[id]/claim/route.ts",
+    summary:
+      "Move a project this browser saved anonymously into the signed-in account, proven with its edit token (Authorization: Bearer). The token stops working.",
+    responses: {
+      200: { description: "Claimed (or already yours)", body: success(SavedProject) },
+      401: error("Not signed in"),
+      403: error("Missing or wrong edit token"),
+      404: error("No such project, or another account's project"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/account",
+    routeFile: "app/api/v1/account/route.ts",
+    summary: "Delete the signed-in user's account in Neon Auth, then their projects (PDPA).",
+    responses: {
+      204: { description: "Deleted", body: null },
+      401: error("Not signed in, or the sign-in is too old: sign in again"),
+      503: error("Neon Auth couldn't delete the account right now"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
     method: "GET",
     path: "/api/v1/jobs/retention",
     routeFile: "app/api/v1/jobs/retention/route.ts",
@@ -507,10 +534,11 @@ export const ENDPOINTS: EndpointContract[] = [
     responses: {
       201: { description: "Saved", body: success(CreatedProject) },
       400: error("The body is not a JSON object, or has unknown fields"),
+      401: error("Accounts are on and nobody is signed in"),
       413: error("The body is too large"),
       415: error("The body is not application/json"),
       422: error("The input is invalid; fields gives the same messages the form shows"),
-      503: error("No live dataset version"),
+      503: error("No live dataset version, or (production) accounts are not configured"),
       500: error("Unexpected server error"),
     },
   },
@@ -561,6 +589,16 @@ export const ENDPOINTS: EndpointContract[] = [
 export const UNKNOWN_API_PATH: Pick<EndpointContract, "routeFile" | "responses"> = {
   routeFile: "app/api/[...path]/route.ts",
   responses: { 404: error("No such API endpoint") },
+};
+
+/**
+ * Neon Auth's own API (sign-up, sign-in, sign-out, password reset), proxied
+ * through this app for a first-party cookie (ticket 13). Described by Neon
+ * Auth, not here; only the 12-character password rule is ours. 404 when
+ * accounts aren't configured.
+ */
+export const AUTH_PROXY: Pick<EndpointContract, "routeFile"> = {
+  routeFile: "app/api/auth/[...path]/route.ts",
 };
 
 /** Statuses the platform or proxy can add to any endpoint. */

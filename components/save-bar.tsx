@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { AlertCircle, CheckCircle2, Copy, Loader2, Save, WifiOff } from "lucide-react";
 import type { SaveFailure } from "@/lib/project-api";
@@ -89,6 +90,12 @@ interface SaveBarProps {
   online: boolean;
   status: SaveStatus;
   onSave: () => void;
+  /**
+   * Accounts are on and nobody is signed in (ticket 13): a new project can't be
+   * saved, so the button becomes a sign-in link. Called before leaving, so the
+   * screen can keep the inputs for when the user comes back.
+   */
+  signInToSave?: { href: string; onLeave: () => void } | null;
 }
 
 function failureMessage(failure: SaveFailure): { title: string; body: string; reference?: string | null } {
@@ -99,6 +106,8 @@ function failureMessage(failure: SaveFailure): { title: string; body: string; re
       return { title: "Your project wasn't saved", body: "Too many saves in a short time. Wait a minute and try again." };
     case "offline":
       return { title: "Your project wasn't saved", body: "Saving needs a connection. Your inputs and results are still here." };
+    case "sign-in-required":
+      return { title: "Your project wasn't saved", body: "Sign in to save projects. Your inputs and results are still here." };
     case "forbidden":
       return {
         title: "Your changes weren't saved",
@@ -110,13 +119,13 @@ function failureMessage(failure: SaveFailure): { title: string; body: string; re
       return {
         title: "Your project wasn't saved",
         body: "Something went wrong on our side. Your inputs and results are still here, so nothing is lost. Try again in a moment.",
-        reference: failure.reference,
+        reference: failure.kind === "server" ? failure.reference : null,
       };
   }
 }
 
 /** The Save button and its states (mockups 9 and 10). Results stay live in every state. */
-export function SaveBar({ projectName, saved, dirty, canSave, online, status, onSave }: SaveBarProps) {
+export function SaveBar({ projectName, saved, dirty, canSave, online, status, onSave, signInToSave }: SaveBarProps) {
   const linkId = useId();
   const saving = status.state === "saving";
   const label = saving ? "Saving…" : status.state === "failed" ? "Try again" : saved ? "Save changes" : "Save";
@@ -134,6 +143,18 @@ export function SaveBar({ projectName, saved, dirty, canSave, online, status, on
           <p className="text-sm text-muted-foreground">{meta}</p>
         </div>
         <div className="flex flex-col items-start gap-1 sm:items-end">
+          {signInToSave && !saved ? (
+            <>
+              <Link
+                href={signInToSave.href}
+                onClick={signInToSave.onLeave}
+                className="inline-flex min-h-11 items-center gap-2 rounded-md bg-navy px-4 text-sm font-semibold text-white"
+              >
+                <Save className="size-4" aria-hidden="true" /> Sign in to save
+              </Link>
+              <span className="text-xs text-muted-foreground">Saving needs an account. Your inputs stay here.</span>
+            </>
+          ) : (
           <button
             type="button"
             onClick={onSave}
@@ -149,6 +170,7 @@ export function SaveBar({ projectName, saved, dirty, canSave, online, status, on
             {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
             {label}
           </button>
+          )}
           {!online && <span className="text-xs text-muted-foreground">Saving needs a connection</span>}
         </div>
       </div>
@@ -206,6 +228,14 @@ function FailureBox({ failure }: { failure: SaveFailure }) {
       <div>
         <strong className="block">{title}</strong>
         {body}
+        {failure.kind === "sign-in-required" && (
+          <>
+            {" "}
+            <Link href="/sign-in" className="font-semibold underline">
+              Sign in
+            </Link>
+          </>
+        )}
         {firstField && (
           <>
             {" "}

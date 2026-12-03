@@ -39,7 +39,31 @@ describe("Firewall rate-limit rules", () => {
     expect(r.action.mitigate.rateLimit).toMatchObject({ window: 60, limit: 120, keys: ["ip"], action: "rate_limit" });
   });
 
+  it("limits sign-in attempts to 5 per 5 minutes per IP (ticket 13), then 429", () => {
+    const r = rule("auth-sign-in-per-ip");
+    expect(r.active).toBe(true);
+    expect(r.conditionGroup[0].conditions).toEqual([
+      { type: "path", op: "pre", value: "/api/auth/sign-in" },
+      { type: "method", op: "inc", value: ["POST"] },
+    ]);
+    expect(r.action.mitigate.rateLimit).toMatchObject({ window: 300, limit: 5, keys: ["ip"], action: "rate_limit" });
+  });
+
+  it("limits other account writes to 20 per 5 minutes per IP (ticket 13), then 429", () => {
+    const r = rule("auth-writes-per-ip");
+    expect(r.conditionGroup[0].conditions).toEqual([
+      { type: "path", op: "pre", value: "/api/auth/" },
+      { type: "method", op: "inc", value: ["POST"] },
+    ]);
+    expect(r.action.mitigate.rateLimit).toMatchObject({ window: 300, limit: 20, keys: ["ip"], action: "rate_limit" });
+  });
+
   it("has no other rules", () => {
-    expect(rules.map((r) => r.name).sort()).toEqual(["api-v1-reads-per-ip", "api-v1-writes-per-ip"]);
+    expect(rules.map((r) => r.name).sort()).toEqual([
+      "api-v1-reads-per-ip",
+      "api-v1-writes-per-ip",
+      "auth-sign-in-per-ip",
+      "auth-writes-per-ip",
+    ]);
   });
 });
