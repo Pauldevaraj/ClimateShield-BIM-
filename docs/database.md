@@ -29,7 +29,7 @@ Hosted Postgres for the post-MVP backend (ticket 02, issue #4). Decisions: [`arc
 | Role | Rights | Used by |
 | --- | --- | --- |
 | `neondb_owner` | Owns the database and its tables | Migrations only (ticket 03). Never set as the app's `DATABASE_URL`. |
-| `climateshield_app` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables in `public` owned by `neondb_owner` (now and in future, through default privileges); sequence usage. Not a superuser; cannot create tables, databases or roles. | The app (`DATABASE_URL`). |
+| `climateshield_app` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables in `public` owned by `neondb_owner` (now and in future, through default privileges), except `dataset_promotions`, an audit log it may only read and add to (migration 0003); `SELECT` on `neon_auth.user.id` (migration 0002, re-applied by every `db:migrate` so it appears once Neon Auth is set up); sequence usage. Not a superuser; cannot create tables, databases or roles. | The app (`DATABASE_URL`). |
 
 Each branch has its own `climateshield_app` password, so a leaked development credential cannot reach production.
 
@@ -47,7 +47,7 @@ The schema is defined in TypeScript in [`lib/server/schema.ts`](../lib/server/sc
 | --- | --- |
 | `npm run db:generate -- --name <what_changed>` | Writes a new migration from changes to `schema.ts`. Review the SQL before committing. |
 | `npm run db:check` | Fails if `schema.ts` has changes with no migration. No database needed; CI runs it. |
-| `npm run db:migrate` | Applies pending migrations to `DATABASE_MIGRATION_URL`, all in one transaction, and records them in `drizzle.__drizzle_migrations`. Refuses to run as `climateshield_app`. |
+| `npm run db:migrate` | Applies pending migrations to `DATABASE_MIGRATION_URL`, all in one transaction, and records them in `drizzle.__drizzle_migrations`. Then re-applies the app role's Neon Auth read grant (a no-op if already there or if Neon Auth is not set up); if that step fails, the migrations are already applied and only the grant is missing, so fix the grant and re-run. Refuses to run as `climateshield_app`. |
 | `npm run db:studio` | Drizzle Studio (browse data) on `DATABASE_MIGRATION_URL`. |
 
 `DATABASE_MIGRATION_URL` is the **owner** role (`neondb_owner`) connection string for the target branch. Use the direct host (no `-pooler`). It is only for migrations: never set it in Vercel's runtime variables or as `DATABASE_URL`.
@@ -59,6 +59,7 @@ The schema is defined in TypeScript in [`lib/server/schema.ts`](../lib/server/sc
 | `development` | `0000_initial_schema`, `0001_dataset_promotions` (2 Dec 2026) | Applied through the Neon console tools (this cloud workspace cannot reach Neon directly), each in one transaction, with the same `drizzle.__drizzle_migrations` record `db:migrate` writes, so `db:migrate` sees them as applied. |
 | `production` | Nothing yet | Only by the owner-approved *Migrate production database* workflow (ticket 21, [`docs/operations.md`](./operations.md#production-migrated-by-hand-with-the-owners-approval)), before the backend first takes production traffic. |
 | `preview/<git branch>` | Everything on that branch's code | Automatically in each preview's Vercel build (`scripts/vercel-build.ts`), once the Neon integration and `NEON_API_KEY` are set up. |
+| CI temporary Postgres | Every run, no secrets needed | The `database` job in `.github/workflows/ci.yml` starts Postgres 18 inside the runner, set up like Neon (owner role, app role with the same default privileges, a stand-in Neon Auth user table owned by its own `neon_auth` role, as on Neon), migrates twice (the second must be a no-op) and runs `tests/db` as the owner. The app role's privileges are checked, not used; the app-role import and API tests need the Neon job. |
 | CI throwaway branches | Every run, once `NEON_API_KEY` is set | The `migrations` job in `.github/workflows/ci.yml` branches from production, migrates twice (the second must be a no-op), runs `tests/db`, imports the datasets twice (the second must be unchanged) and promotes them, then deletes the branch (and it expires after 2 hours regardless). |
 
 ### Expand/contract rules

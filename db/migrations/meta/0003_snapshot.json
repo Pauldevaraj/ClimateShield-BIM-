@@ -1,0 +1,1542 @@
+{
+  "id": "e3b9d949-ede4-4013-ac50-bfda6ae8342e",
+  "prevId": "ffa8cb7a-6718-46b1-bcc5-3d5806948bfe",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.assessments": {
+      "name": "assessments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_snapshot": {
+          "name": "input_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result_snapshot": {
+          "name": "result_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assessments_project_created_idx": {
+          "name": "assessments_project_created_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "assessments_project_id_projects_id_fk": {
+          "name": "assessments_project_id_projects_id_fk",
+          "tableFrom": "assessments",
+          "columnsFrom": [
+            "project_id"
+          ],
+          "tableTo": "projects",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "assessments_dataset_version_id_dataset_versions_id_fk": {
+          "name": "assessments_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "assessments",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.building_types": {
+      "name": "building_types",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "building_type": {
+          "name": "building_type",
+          "type": "building_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criticality_adjustment": {
+          "name": "criticality_adjustment",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rationale": {
+          "name": "rationale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "building_types_dataset_version_id_dataset_versions_id_fk": {
+          "name": "building_types_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "building_types",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "building_types_dataset_version_id_building_type_pk": {
+          "name": "building_types_dataset_version_id_building_type_pk",
+          "columns": [
+            "dataset_version_id",
+            "building_type"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "building_types_criticality_adjustment": {
+          "name": "building_types_criticality_adjustment",
+          "value": "\"building_types\".\"criticality_adjustment\" in (0, 1)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.characteristic_options": {
+      "name": "characteristic_options",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "characteristic": {
+          "name": "characteristic",
+          "type": "characteristic_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "option_id": {
+          "name": "option_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vulnerability": {
+          "name": "vulnerability",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "characteristic_options_dataset_version_id_dataset_versions_id_fk": {
+          "name": "characteristic_options_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "characteristic_options",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "characteristic_options_characteristic_fk": {
+          "name": "characteristic_options_characteristic_fk",
+          "tableFrom": "characteristic_options",
+          "columnsFrom": [
+            "dataset_version_id",
+            "characteristic"
+          ],
+          "tableTo": "characteristics",
+          "columnsTo": [
+            "dataset_version_id",
+            "characteristic"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "characteristic_options_dataset_version_id_characteristic_option_id_pk": {
+          "name": "characteristic_options_dataset_version_id_characteristic_option_id_pk",
+          "columns": [
+            "dataset_version_id",
+            "characteristic",
+            "option_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "characteristic_options_vulnerability_ordinal": {
+          "name": "characteristic_options_vulnerability_ordinal",
+          "value": "vulnerability between 1 and 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.characteristics": {
+      "name": "characteristics",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "characteristic": {
+          "name": "characteristic",
+          "type": "characteristic_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "help": {
+          "name": "help",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "characteristics_dataset_version_id_dataset_versions_id_fk": {
+          "name": "characteristics_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "characteristics",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "characteristics_dataset_version_id_characteristic_pk": {
+          "name": "characteristics_dataset_version_id_characteristic_pk",
+          "columns": [
+            "dataset_version_id",
+            "characteristic"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.dataset_promotions": {
+      "name": "dataset_promotions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previous_dataset_version_id": {
+          "name": "previous_dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "promoted_by": {
+          "name": "promoted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "database_role": {
+          "name": "database_role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_user"
+        },
+        "promoted_at": {
+          "name": "promoted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "dataset_promotions_promoted_at_idx": {
+          "name": "dataset_promotions_promoted_at_idx",
+          "columns": [
+            {
+              "expression": "promoted_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "dataset_promotions_dataset_version_id_dataset_versions_id_fk": {
+          "name": "dataset_promotions_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "dataset_promotions",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        },
+        "dataset_promotions_previous_dataset_version_id_dataset_versions_id_fk": {
+          "name": "dataset_promotions_previous_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "dataset_promotions",
+          "columnsFrom": [
+            "previous_dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "dataset_promotions_promoted_by": {
+          "name": "dataset_promotions_promoted_by",
+          "value": "char_length(btrim(\"dataset_promotions\".\"promoted_by\")) between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.dataset_versions": {
+      "name": "dataset_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vulnerability_rules_version": {
+          "name": "vulnerability_rules_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intervention_rules_version": {
+          "name": "intervention_rules_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "dataset_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disclaimer": {
+          "name": "disclaimer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assumptions": {
+          "name": "assumptions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vulnerability_assumptions": {
+          "name": "vulnerability_assumptions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "potential_validation_sources": {
+          "name": "potential_validation_sources",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bands_provisional": {
+          "name": "bands_provisional",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "checksum": {
+          "name": "checksum",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_live": {
+          "name": "is_live",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "promoted_at": {
+          "name": "promoted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "dataset_versions_one_live_idx": {
+          "name": "dataset_versions_one_live_idx",
+          "columns": [
+            {
+              "expression": "is_live",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"dataset_versions\".\"is_live\"",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "dataset_versions_version_key": {
+          "name": "dataset_versions_version_key",
+          "columns": [
+            "version"
+          ],
+          "nullsNotDistinct": false
+        },
+        "dataset_versions_checksum_key": {
+          "name": "dataset_versions_checksum_key",
+          "columns": [
+            "checksum"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "dataset_versions_checksum_format": {
+          "name": "dataset_versions_checksum_format",
+          "value": "\"dataset_versions\".\"checksum\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.exposure_values": {
+      "name": "exposure_values",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "location_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hazard": {
+          "name": "hazard",
+          "type": "hazard_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exposure": {
+          "name": "exposure",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "exposure_values_dataset_version_id_dataset_versions_id_fk": {
+          "name": "exposure_values_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "exposure_values",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "exposure_values_location_fk": {
+          "name": "exposure_values_location_fk",
+          "tableFrom": "exposure_values",
+          "columnsFrom": [
+            "dataset_version_id",
+            "location"
+          ],
+          "tableTo": "locations",
+          "columnsTo": [
+            "dataset_version_id",
+            "location"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "exposure_values_hazard_fk": {
+          "name": "exposure_values_hazard_fk",
+          "tableFrom": "exposure_values",
+          "columnsFrom": [
+            "dataset_version_id",
+            "hazard"
+          ],
+          "tableTo": "hazards",
+          "columnsTo": [
+            "dataset_version_id",
+            "hazard"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "exposure_values_dataset_version_id_location_hazard_pk": {
+          "name": "exposure_values_dataset_version_id_location_hazard_pk",
+          "columns": [
+            "dataset_version_id",
+            "location",
+            "hazard"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "exposure_values_exposure_ordinal": {
+          "name": "exposure_values_exposure_ordinal",
+          "value": "exposure is null or exposure between 1 and 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hazard_characteristics": {
+      "name": "hazard_characteristics",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hazard": {
+          "name": "hazard",
+          "type": "hazard_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "characteristic": {
+          "name": "characteristic",
+          "type": "characteristic_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "hazard_characteristics_dataset_version_id_dataset_versions_id_fk": {
+          "name": "hazard_characteristics_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "hazard_characteristics",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "hazard_characteristics_hazard_fk": {
+          "name": "hazard_characteristics_hazard_fk",
+          "tableFrom": "hazard_characteristics",
+          "columnsFrom": [
+            "dataset_version_id",
+            "hazard"
+          ],
+          "tableTo": "hazards",
+          "columnsTo": [
+            "dataset_version_id",
+            "hazard"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "hazard_characteristics_characteristic_fk": {
+          "name": "hazard_characteristics_characteristic_fk",
+          "tableFrom": "hazard_characteristics",
+          "columnsFrom": [
+            "dataset_version_id",
+            "characteristic"
+          ],
+          "tableTo": "characteristics",
+          "columnsTo": [
+            "dataset_version_id",
+            "characteristic"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "hazard_characteristics_dataset_version_id_hazard_pk": {
+          "name": "hazard_characteristics_dataset_version_id_hazard_pk",
+          "columns": [
+            "dataset_version_id",
+            "hazard"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "hazard_characteristics_one_hazard_per_characteristic": {
+          "name": "hazard_characteristics_one_hazard_per_characteristic",
+          "columns": [
+            "dataset_version_id",
+            "characteristic"
+          ],
+          "nullsNotDistinct": false
+        },
+        "hazard_characteristics_pair_key": {
+          "name": "hazard_characteristics_pair_key",
+          "columns": [
+            "dataset_version_id",
+            "hazard",
+            "characteristic"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.hazards": {
+      "name": "hazards",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hazard": {
+          "name": "hazard",
+          "type": "hazard_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "hazards_dataset_version_id_dataset_versions_id_fk": {
+          "name": "hazards_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "hazards",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "hazards_dataset_version_id_hazard_pk": {
+          "name": "hazards_dataset_version_id_hazard_pk",
+          "columns": [
+            "dataset_version_id",
+            "hazard"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.horizons": {
+      "name": "horizons",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "horizon": {
+          "name": "horizon",
+          "type": "horizon",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "horizons_dataset_version_id_dataset_versions_id_fk": {
+          "name": "horizons_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "horizons",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "horizons_dataset_version_id_horizon_pk": {
+          "name": "horizons_dataset_version_id_horizon_pk",
+          "columns": [
+            "dataset_version_id",
+            "horizon"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.intervention_rules": {
+      "name": "intervention_rules",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rule_id": {
+          "name": "rule_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hazard": {
+          "name": "hazard",
+          "type": "hazard_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "characteristic": {
+          "name": "characteristic",
+          "type": "characteristic_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rationale": {
+          "name": "rationale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upgrade": {
+          "name": "upgrade",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assumption": {
+          "name": "assumption",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "intervention_rules_dataset_version_id_dataset_versions_id_fk": {
+          "name": "intervention_rules_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "intervention_rules",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "intervention_rules_mapped_characteristic_fk": {
+          "name": "intervention_rules_mapped_characteristic_fk",
+          "tableFrom": "intervention_rules",
+          "columnsFrom": [
+            "dataset_version_id",
+            "hazard",
+            "characteristic"
+          ],
+          "tableTo": "hazard_characteristics",
+          "columnsTo": [
+            "dataset_version_id",
+            "hazard",
+            "characteristic"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "intervention_rules_dataset_version_id_rule_id_pk": {
+          "name": "intervention_rules_dataset_version_id_rule_id_pk",
+          "columns": [
+            "dataset_version_id",
+            "rule_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "intervention_rules_one_per_hazard": {
+          "name": "intervention_rules_one_per_hazard",
+          "columns": [
+            "dataset_version_id",
+            "hazard"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.locations": {
+      "name": "locations",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "location_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latitude": {
+          "name": "latitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "longitude": {
+          "name": "longitude",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provenance": {
+          "name": "provenance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "assumptions": {
+          "name": "assumptions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "locations_dataset_version_id_dataset_versions_id_fk": {
+          "name": "locations_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "locations",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "locations_dataset_version_id_location_pk": {
+          "name": "locations_dataset_version_id_location_pk",
+          "columns": [
+            "dataset_version_id",
+            "location"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "locations_latitude_range": {
+          "name": "locations_latitude_range",
+          "value": "\"locations\".\"latitude\" is null or \"locations\".\"latitude\" between -90 and 90"
+        },
+        "locations_longitude_range": {
+          "name": "locations_longitude_range",
+          "value": "\"locations\".\"longitude\" is null or \"locations\".\"longitude\" between -180 and 180"
+        },
+        "locations_coordinates_together": {
+          "name": "locations_coordinates_together",
+          "value": "(\"locations\".\"latitude\" is null) = (\"locations\".\"longitude\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.projects": {
+      "name": "projects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "location_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "building_type": {
+          "name": "building_type",
+          "type": "building_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "design_lifespan": {
+          "name": "design_lifespan",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "horizon": {
+          "name": "horizon",
+          "type": "horizon",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "characteristics": {
+          "name": "characteristics",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "applied_hazards": {
+          "name": "applied_hazards",
+          "type": "hazard_id[]",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "edit_token_hash": {
+          "name": "edit_token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "projects_owner_id_idx": {
+          "name": "projects_owner_id_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"projects\".\"owner_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "projects_name_length": {
+          "name": "projects_name_length",
+          "value": "char_length(\"projects\".\"name\") between 1 and 100 and \"projects\".\"name\" = btrim(\"projects\".\"name\")"
+        },
+        "projects_design_lifespan": {
+          "name": "projects_design_lifespan",
+          "value": "\"projects\".\"design_lifespan\" in (25, 50, 75)"
+        },
+        "projects_characteristics_object": {
+          "name": "projects_characteristics_object",
+          "value": "jsonb_typeof(\"projects\".\"characteristics\") = 'object'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.risk_bands": {
+      "name": "risk_bands",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "band": {
+          "name": "band",
+          "type": "risk_band",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_score": {
+          "name": "min_score",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_score": {
+          "name": "max_score",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "risk_bands_dataset_version_id_dataset_versions_id_fk": {
+          "name": "risk_bands_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "risk_bands",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "risk_bands_dataset_version_id_band_pk": {
+          "name": "risk_bands_dataset_version_id_band_pk",
+          "columns": [
+            "dataset_version_id",
+            "band"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "risk_bands_score_range": {
+          "name": "risk_bands_score_range",
+          "value": "\"risk_bands\".\"min_score\" between 0 and 100 and \"risk_bands\".\"max_score\" between 0 and 100 and \"risk_bands\".\"min_score\" <= \"risk_bands\".\"max_score\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.severity_values": {
+      "name": "severity_values",
+      "schema": "",
+      "columns": {
+        "dataset_version_id": {
+          "name": "dataset_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "location_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hazard": {
+          "name": "hazard",
+          "type": "hazard_id",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "horizon": {
+          "name": "horizon",
+          "type": "horizon",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "severity": {
+          "name": "severity",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "severity_values_dataset_version_id_dataset_versions_id_fk": {
+          "name": "severity_values_dataset_version_id_dataset_versions_id_fk",
+          "tableFrom": "severity_values",
+          "columnsFrom": [
+            "dataset_version_id"
+          ],
+          "tableTo": "dataset_versions",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "severity_values_location_fk": {
+          "name": "severity_values_location_fk",
+          "tableFrom": "severity_values",
+          "columnsFrom": [
+            "dataset_version_id",
+            "location"
+          ],
+          "tableTo": "locations",
+          "columnsTo": [
+            "dataset_version_id",
+            "location"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "severity_values_hazard_fk": {
+          "name": "severity_values_hazard_fk",
+          "tableFrom": "severity_values",
+          "columnsFrom": [
+            "dataset_version_id",
+            "hazard"
+          ],
+          "tableTo": "hazards",
+          "columnsTo": [
+            "dataset_version_id",
+            "hazard"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "severity_values_horizon_fk": {
+          "name": "severity_values_horizon_fk",
+          "tableFrom": "severity_values",
+          "columnsFrom": [
+            "dataset_version_id",
+            "horizon"
+          ],
+          "tableTo": "horizons",
+          "columnsTo": [
+            "dataset_version_id",
+            "horizon"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "severity_values_dataset_version_id_location_hazard_horizon_pk": {
+          "name": "severity_values_dataset_version_id_location_hazard_horizon_pk",
+          "columns": [
+            "dataset_version_id",
+            "location",
+            "hazard",
+            "horizon"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "severity_values_severity_ordinal": {
+          "name": "severity_values_severity_ordinal",
+          "value": "severity is null or severity between 1 and 5"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.building_type": {
+      "name": "building_type",
+      "schema": "public",
+      "values": [
+        "government-office",
+        "school",
+        "healthcare-facility"
+      ]
+    },
+    "public.characteristic_id": {
+      "name": "characteristic_id",
+      "schema": "public",
+      "values": [
+        "floorElevation",
+        "drainageAdequacy",
+        "roofWindResistance",
+        "thermalEnvelope",
+        "moistureResistance"
+      ]
+    },
+    "public.dataset_status": {
+      "name": "dataset_status",
+      "schema": "public",
+      "values": [
+        "synthetic-demonstration"
+      ]
+    },
+    "public.hazard_id": {
+      "name": "hazard_id",
+      "schema": "public",
+      "values": [
+        "extreme-rainfall",
+        "flooding",
+        "extreme-heat",
+        "humidity",
+        "strong-winds"
+      ]
+    },
+    "public.horizon": {
+      "name": "horizon",
+      "schema": "public",
+      "values": [
+        "2026",
+        "2030",
+        "2050",
+        "2075"
+      ]
+    },
+    "public.location_id": {
+      "name": "location_id",
+      "schema": "public",
+      "values": [
+        "shah-alam",
+        "putrajaya",
+        "kota-bharu",
+        "johor-bahru",
+        "george-town"
+      ]
+    },
+    "public.risk_band": {
+      "name": "risk_band",
+      "schema": "public",
+      "values": [
+        "low",
+        "moderate",
+        "high",
+        "very-high"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
