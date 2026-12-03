@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, CopyPlus, Loader2, Pencil, RefreshCw } from "lucide-react";
 import { AppChrome, ClimateShieldApp, type EditableProject } from "@/components/climate-shield-app";
+import { ExportPdfButton } from "@/components/export-pdf-button";
 import { AssumptionsPanel } from "@/components/assumptions-panel";
 import { Recommendations } from "@/components/recommendations";
 import { ReferenceDataProvider, useReferenceData } from "@/components/reference-data-provider";
@@ -161,6 +162,7 @@ function SavedProjectView({ project, canEdit, onEdit, onCopy }: ViewProps) {
               </div>
               <div className="flex flex-wrap gap-2">
                 <CopyLinkButton url={url} />
+                <ExportPdfButton assessmentId={project.assessmentId} />
                 {canEdit ? (
                   <button
                     type="button"

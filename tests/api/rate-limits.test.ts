@@ -58,12 +58,22 @@ describe("Firewall rate-limit rules", () => {
     expect(r.action.mitigate.rateLimit).toMatchObject({ window: 300, limit: 20, keys: ["ip"], action: "rate_limit" });
   });
 
+  it("limits PDF reports (ticket 16) to 20 per minute per IP", () => {
+    const r = rule("report-pdf-per-ip");
+    expect(r.conditionGroup[0].conditions).toEqual([
+      { type: "path", op: "pre", value: "/api/v1/assessments/" },
+      { type: "path", op: "suf", value: "/report.pdf" },
+    ]);
+    expect(r.action.mitigate.rateLimit).toMatchObject({ window: 60, limit: 20, keys: ["ip"], action: "rate_limit" });
+  });
+
   it("has no other rules", () => {
     expect(rules.map((r) => r.name).sort()).toEqual([
       "api-v1-reads-per-ip",
       "api-v1-writes-per-ip",
       "auth-sign-in-per-ip",
       "auth-writes-per-ip",
+      "report-pdf-per-ip",
     ]);
   });
 });

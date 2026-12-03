@@ -11,6 +11,8 @@ import { HAZARD_IDS, type BuildingType, type HazardId, type LocationId, type Ove
 
 export interface SavedProject {
   id: string;
+  /** The stored assessment shown here (the newest); its PDF is /api/v1/assessments/{assessmentId}/report.pdf. */
+  assessmentId: string;
   input: ProjectInput;
   appliedHazards: HazardId[];
   createdAt: string;
@@ -45,6 +47,8 @@ export const PROJECT_LIST_MAX_PAGE_SIZE = 50;
 /** One row of My projects: the project and its newest stored result. */
 export interface ProjectSummary {
   id: string;
+  /** The newest assessment, for Export PDF. */
+  assessmentId: string;
   name: string;
   location: LocationId;
   buildingType: BuildingType;
@@ -141,7 +145,12 @@ async function call<T>(url: string, init: RequestInit, parse: (res: Response) =>
     return { ok: false, failure: { kind: typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "server", reference: null } as SaveFailure };
   }
   if (!res.ok) return { ok: false, failure: await failureFrom(res) };
-  return { ok: true, value: await parse(res) };
+  try {
+    return { ok: true, value: await parse(res) };
+  } catch {
+    // The connection dropped mid-body, or the body was not what we expected.
+    return { ok: false, failure: { kind: "server", reference: null } };
+  }
 }
 
 const json = <T>(res: Response) => res.json().then((body: { data: T }) => body.data);
@@ -229,6 +238,18 @@ export function duplicateProject(id: string): Promise<ApiResult<SavedProject>> {
 /** Deletes one of your projects and all its results. */
 export function deleteOwnedProject(id: string): Promise<ApiResult<null>> {
   return call(`/api/v1/projects/${encodeURIComponent(id)}`, { method: "DELETE" }, async () => null);
+}
+
+export function reportPath(assessmentId: string): string {
+  return `/api/v1/assessments/${encodeURIComponent(assessmentId)}/report.pdf`;
+}
+
+/** Fetches an assessment's PDF report (ticket 16) with the name the server gives it. */
+export function fetchReport(assessmentId: string): Promise<ApiResult<{ blob: Blob; fileName: string }>> {
+  return call(reportPath(assessmentId), { method: "GET", cache: "no-store", headers: { Accept: "application/pdf" } }, async (res) => ({
+    blob: await res.blob(),
+    fileName: /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "climateshield-report.pdf",
+  }));
 }
 
 export function projectPath(id: string): string {

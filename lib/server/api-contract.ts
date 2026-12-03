@@ -384,6 +384,7 @@ const ResultSnapshot = named(
 
 const savedProjectShape = {
   id: z.uuid(),
+  assessmentId: z.uuid(),
   input: ProjectInput,
   appliedHazards: AppliedHazards,
   createdAt: z.iso.datetime(),
@@ -411,6 +412,7 @@ const ProjectList = named(
         z
           .object({
             id: z.uuid(),
+            assessmentId: z.uuid(),
             name: z.string().min(1),
             location: z.enum(LOCATION_IDS),
             buildingType: z.enum(BUILDING_TYPES),
@@ -624,6 +626,18 @@ export const ENDPOINTS: EndpointContract[] = [
       201: { description: "The copy", body: success(SavedProject) },
       401: error("Not signed in"),
       404: error("No such project, another account's project, or an anonymous project"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v1/assessments/{id}/report.pdf",
+    routeFile: "app/api/v1/assessments/[id]/report.pdf/route.ts",
+    summary:
+      "The PDF report (A4) of one stored assessment, drawn from its stored snapshot with the dataset version it was calculated with. Same read rule as its project.",
+    responses: {
+      200: { description: "application/pdf, as an attachment", body: null },
+      404: error("No such assessment, or one in another account's project"),
       500: error("Unexpected server error"),
     },
   },
