@@ -24,7 +24,7 @@ The same thing happened if an intervention was applied and the user then changed
 - [x] For every building type, category and hazard: offered ⇔ vulnerability goes down; severity and exposure never change.
 - [x] A capped intervention left selected changes nothing in the before/after.
 - [x] `npm run check` passes in CI.
-- [ ] The §12.2 walkthrough passes on the demo deployment, including offline.
+- [x] The §12.2 walkthrough passes on the demo deployment, including offline (checked 3 December 2026 on climateshield-bim-mockups.vercel.app, desktop and 390 px; no network requests after page load).
 
 ## Depends on
 None
