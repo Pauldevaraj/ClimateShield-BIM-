@@ -9,6 +9,8 @@ import { buildReportModel, reportFileName } from "@/lib/report";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+/** Drawing a PDF takes about a second; this caps a stuck render. */
+export const maxDuration = 30;
 
 const notFound = () => apiError(404, "not_found", "No such assessment.");
 
@@ -19,7 +21,11 @@ function datasetFor(id: string): Promise<LoadedDataset | null> {
   if (!found) {
     found = loadDatasetVersion(getDb(), id);
     datasets.set(id, found);
-    found.catch(() => datasets.delete(id));
+    // Only a loaded version is kept: a failure or a missing version is tried again next time.
+    found.then(
+      (loaded) => loaded ?? datasets.delete(id),
+      () => datasets.delete(id),
+    );
   }
   return found;
 }

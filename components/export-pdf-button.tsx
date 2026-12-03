@@ -48,10 +48,14 @@ export function ExportPdfButton({ assessmentId, className }: { assessmentId: str
 
   const exportPdf = async () => {
     setState({ kind: "busy" });
-    const result = await fetchReport(assessmentId);
-    if (!result.ok) return setState({ kind: "failed", message: reportFailureMessage(result.failure) });
-    saveFile(result.value.blob, result.value.fileName);
-    setState({ kind: "done" });
+    try {
+      const result = await fetchReport(assessmentId);
+      if (!result.ok) return setState({ kind: "failed", message: reportFailureMessage(result.failure) });
+      saveFile(result.value.blob, result.value.fileName);
+      setState({ kind: "done" });
+    } catch {
+      setState({ kind: "failed", message: reportFailureMessage({ kind: "server", reference: null }) });
+    }
   };
 
   const busy = state.kind === "busy";

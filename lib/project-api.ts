@@ -145,7 +145,12 @@ async function call<T>(url: string, init: RequestInit, parse: (res: Response) =>
     return { ok: false, failure: { kind: typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "server", reference: null } as SaveFailure };
   }
   if (!res.ok) return { ok: false, failure: await failureFrom(res) };
-  return { ok: true, value: await parse(res) };
+  try {
+    return { ok: true, value: await parse(res) };
+  } catch {
+    // The connection dropped mid-body, or the body was not what we expected.
+    return { ok: false, failure: { kind: "server", reference: null } };
+  }
 }
 
 const json = <T>(res: Response) => res.json().then((body: { data: T }) => body.data);

@@ -52,6 +52,8 @@ export interface ReportModel {
   /** Hazard label and its score per horizon (null: unavailable). */
   scenarios: { hazard: string; scores: (number | null)[] }[];
   interventions: { rank: number; title: string; change: string; effect: string; applied: boolean }[];
+  /** Interventions not offered, and why (rule 5: explain rather than offer one that changes nothing). */
+  notOffered: { title: string; reason: string }[];
   interventionNote: string;
   assumptions: string[];
 }
@@ -142,6 +144,19 @@ export function buildReportModel(source: ReportSource, now: Date = new Date()): 
       };
     });
 
+  const notOffered = result.recommendations
+    .filter((r) => !r.canImprove)
+    .map((r) => {
+      const option = labels.optionLabel(r.rule.characteristic, r.currentOption);
+      const reason =
+        r.blockedReason === "criticality-cap"
+          ? `Moving up one category would not lower the score: the ${buildingType?.label.toLowerCase() ?? "building type"} criticality adjustment keeps vulnerability at the maximum of 5.`
+          : r.blockedReason === "best-category"
+            ? `Already at the highest documented category (${option}).`
+            : "Vulnerability could not be worked out for this category.";
+      return { title: r.rule.title, reason };
+    });
+
   const appliedNames = source.appliedHazards.map((h) => labels.hazardLabel(h));
   const interventionNote = [
     appliedNames.length === 0
@@ -189,6 +204,7 @@ export function buildReportModel(source: ReportSource, now: Date = new Date()): 
       }),
     })),
     interventions,
+    notOffered,
     interventionNote,
     assumptions: [
       ...climate.meta.assumptions,

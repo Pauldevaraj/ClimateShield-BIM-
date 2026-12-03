@@ -7,7 +7,7 @@
  *
  * Server-only. Uses the built-in Helvetica, so nothing is fetched.
  */
-import { Document, Font, G, Line, Page, Polyline, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { Circle, Document, Font, G, Line, Page, Polyline, renderToBuffer, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import type { ReportModel } from "@/lib/report";
 
 // Whole words only: hyphenated band and option names read badly.
@@ -119,19 +119,27 @@ function ScenarioChart({ model }: { model: ReportModel }) {
         </Text>
       ))}
       {model.scenarios.map((row, i) => {
-        const points = row.scores
-          .map((v, j) => (v === null ? null : `${x(j)},${y(v)}`))
-          .filter((p): p is string => p !== null);
+        // A missing value breaks the line: nothing is drawn across a horizon with no data.
+        const segments: string[][] = [[]];
+        row.scores.forEach((v, j) => {
+          if (v === null) segments.push([]);
+          else segments[segments.length - 1].push(`${x(j)},${y(v)}`);
+        });
         return (
           <G key={row.hazard}>
-            {points.length > 1 && (
-              <Polyline
-                points={points.join(" ")}
-                fill="none"
-                stroke={NAVY}
-                strokeWidth={1.2}
-                strokeDasharray={DASHES[i % DASHES.length] || undefined}
-              />
+            {segments.map((points, k) =>
+              points.length > 1 ? (
+                <Polyline
+                  key={k}
+                  points={points.join(" ")}
+                  fill="none"
+                  stroke={NAVY}
+                  strokeWidth={1.2}
+                  strokeDasharray={DASHES[i % DASHES.length] || undefined}
+                />
+              ) : points.length === 1 ? (
+                <Circle key={k} cx={Number(points[0].split(",")[0])} cy={Number(points[0].split(",")[1])} r={1.8} fill={NAVY} />
+              ) : null,
             )}
           </G>
         );
@@ -276,6 +284,19 @@ export function ReportDocument({ model }: { model: ReportModel }) {
             ])}
           />
         )}
+        {model.notOffered.length > 0 && (
+          <View style={{ marginTop: 5 }}>
+            <Text style={[s.head, { marginBottom: 2 }]}>Not offered</Text>
+            {model.notOffered.map((n) => (
+              <View key={n.title} style={s.bullet}>
+                <Text style={{ width: 10 }}>•</Text>
+                <Text style={{ flex: 1 }}>
+                  {n.title}: {n.reason}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
         <Text style={s.note}>{model.interventionNote}</Text>
 
         <Text style={s.h2}>Data and assumptions</Text>
@@ -290,6 +311,31 @@ export function ReportDocument({ model }: { model: ReportModel }) {
   );
 }
 
+/**
+ * The built-in Helvetica only has the Windows-1252 (WinAnsi) characters.
+ * Anything else (Chinese, Tamil, emoji…) would print as nothing or garbage,
+ * so it is shown as "?" instead. An embedded font would need a font file in
+ * the repo; not needed while the data and names are Latin-script.
+ */
+const WIN_ANSI_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
+export function pdfSafe(text: string): string {
+  return Array.from(text, (ch) => {
+    const code = ch.codePointAt(0)!;
+    return (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff) || WIN_ANSI_EXTRA.has(ch) || ch === "\n"
+      ? ch
+      : "?";
+  }).join("");
+}
+
+function safeModel<T>(value: T): T {
+  if (typeof value === "string") return pdfSafe(value) as T;
+  if (Array.isArray(value)) return value.map(safeModel) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, safeModel(v)])) as T;
+  }
+  return value;
+}
+
 export function renderReport(model: ReportModel): Promise<Buffer> {
-  return renderToBuffer(<ReportDocument model={model} />);
+  return renderToBuffer(<ReportDocument model={safeModel(model)} />);
 }

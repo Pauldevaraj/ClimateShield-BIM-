@@ -162,13 +162,18 @@ function ProjectListView() {
     setOpenMenu(null);
     setBusy(true);
     setAnnouncement({ kind: "ok", text: `Preparing the PDF for "${project.name}"…` });
-    const result = await fetchReport(project.assessmentId);
-    setBusy(false);
-    if (result.ok) {
-      saveFile(result.value.blob, result.value.fileName);
-      setAnnouncement({ kind: "ok", text: `Downloaded the PDF for "${project.name}".` });
-    } else {
-      setAnnouncement({ kind: "error", text: `Couldn't export "${project.name}". ${reportFailureMessage(result.failure)}` });
+    try {
+      const result = await fetchReport(project.assessmentId);
+      if (result.ok) {
+        saveFile(result.value.blob, result.value.fileName);
+        setAnnouncement({ kind: "ok", text: `Downloaded the PDF for "${project.name}".` });
+      } else {
+        setAnnouncement({ kind: "error", text: `Couldn't export "${project.name}". ${reportFailureMessage(result.failure)}` });
+      }
+    } catch {
+      setAnnouncement({ kind: "error", text: `Couldn't export "${project.name}". Try again in a moment.` });
+    } finally {
+      setBusy(false);
     }
   };
 

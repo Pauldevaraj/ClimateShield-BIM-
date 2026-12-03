@@ -33,6 +33,8 @@ Accounts (ticket 13) add two rules on `/api/auth/` (Neon Auth's proxy), counted 
 | `auth-sign-in-per-ip` | `POST /api/auth/sign-in…` | 5 per 5 minutes (the sign-in page then says "Too many attempts. Wait a few minutes and try again.") |
 | `auth-writes-per-ip` | `POST /api/auth/…` (sign-up, password reset, sign-out) | 20 per 5 minutes |
 
+PDF reports (ticket 16) are drawn on the server, so they have their own rule, `report-pdf-per-ip`: `GET /api/v1/assessments/…/report.pdf`, 20 per minute per IP.
+
 Neon Auth also limits attempts on its side. The 12-character password minimum is enforced by the proxy (`lib/auth/password-guard.ts`) for sign-up and reset; Neon Auth's own minimum is 8, and its settings have no option to raise it, so a request sent straight to the Neon Auth URL (not through this app) is checked only against 8. Neon Auth accepts browser requests only from trusted origins.
 
 A normal visit makes one reference-data request; a save is one write. The limits are generous for people and tight for scripts. Over the limit the Firewall answers `429` before the function runs, so a flood costs no function time or database queries.
