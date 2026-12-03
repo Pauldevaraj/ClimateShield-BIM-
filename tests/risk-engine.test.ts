@@ -14,7 +14,6 @@ import {
   deriveVulnerability,
   overallPriority,
   scoreToBand,
-  validateProjectInput,
 } from "@/lib/risk-engine";
 import type { ClimateDataset, HazardResult, ProjectInput } from "@/lib/types";
 
@@ -59,6 +58,21 @@ describe("scoreToBand", () => {
   it("rejects scores outside 0–100", () => {
     expect(() => scoreToBand(-1, BANDS)).toThrow(RangeError);
     expect(() => scoreToBand(101, BANDS)).toThrow(RangeError);
+  });
+
+  it("keeps the dataset bands equal to the old hard-coded RISK_BANDS", () => {
+    // Copy of the RISK_BANDS constant removed from lib/risk-engine.ts in ticket 04.
+    const OLD_RISK_BANDS = [
+      { band: "low", label: "Low", min: 0, max: 20 },
+      { band: "moderate", label: "Moderate", min: 21, max: 40 },
+      { band: "high", label: "High", min: 41, max: 60 },
+      { band: "very-high", label: "Very High", min: 61, max: 100 },
+    ];
+    expect(BANDS).toEqual(OLD_RISK_BANDS);
+    for (let score = 0; score <= 100; score++) {
+      const old = OLD_RISK_BANDS.find((b) => score >= b.min && score <= b.max)!.band;
+      expect(scoreToBand(score, BANDS)).toBe(old);
+    }
   });
 
   it("uses the bands from the dataset, not fixed thresholds", () => {
@@ -218,50 +232,5 @@ describe("overallPriority", () => {
     expect(overallPriority([avail("flooding", 30), missing])).toMatchObject({ partial: true });
     expect(overallPriority([missing])).toEqual({ status: "unavailable" });
     expect(overallPriority([])).toEqual({ status: "unavailable" });
-  });
-});
-
-describe("validateProjectInput", () => {
-  it("accepts the demonstration project", () => {
-    expect(validateProjectInput(DEMO_PROJECT, vulnerabilityRules)).toEqual({ ok: true, value: DEMO_PROJECT });
-  });
-
-  it("coerces a design lifespan submitted as a string", () => {
-    const r = validateProjectInput({ ...DEMO_PROJECT, designLifespan: "75" }, vulnerabilityRules);
-    expect(r.ok && r.value.designLifespan).toBe(75);
-  });
-
-  it("reports each invalid field without throwing", () => {
-    const r = validateProjectInput(
-      {
-        projectName: "  ",
-        location: "kuala-lumpur",
-        buildingType: "warehouse",
-        designLifespan: 10,
-        horizon: "2100",
-        characteristics: { floorElevation: "unknown" },
-      },
-      vulnerabilityRules,
-    );
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(Object.keys(r.errors).sort()).toEqual(
-      [
-        "projectName",
-        "location",
-        "buildingType",
-        "designLifespan",
-        "horizon",
-        "floorElevation",
-        "drainageAdequacy",
-        "roofWindResistance",
-        "thermalEnvelope",
-        "moistureResistance",
-      ].sort(),
-    );
-  });
-
-  it.each([null, undefined, 42, "text", []])("handles non-object input %p", (raw) => {
-    expect(validateProjectInput(raw, vulnerabilityRules).ok).toBe(false);
   });
 });

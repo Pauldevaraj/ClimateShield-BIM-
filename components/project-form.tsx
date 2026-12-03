@@ -7,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { climateDataset, vulnerabilityRules } from "@/lib/data";
+import { PROJECT_NAME_MAX_LENGTH } from "@/lib/schema";
 import { DESIGN_LIFESPANS, type CharacteristicId, type ValidationErrors } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Raw, possibly-invalid form state. Validated by the risk engine before use. */
+/** Raw, possibly-invalid form state. Validated by the shared schema (lib/schema.ts) before use. */
 export interface FormDraft {
   projectName: string;
   location: string;
@@ -115,7 +116,7 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
                 id="field-projectName"
                 className={controlClass}
                 value={draft.projectName}
-                maxLength={100}
+                maxLength={PROJECT_NAME_MAX_LENGTH}
                 onChange={(e) => set("projectName", e.target.value)}
                 aria-invalid={errors.projectName ? true : undefined}
                 aria-describedby={errors.projectName ? "field-projectName-error" : undefined}
