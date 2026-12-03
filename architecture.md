@@ -58,7 +58,7 @@ flowchart LR
 | Sign in, sign up, reset password, account, privacy notice | Browser + Neon Auth | Planned (#15) |
 | My projects `/projects` | Browser, reads `/api/v1/projects`; rename, duplicate, delete | Built (#16) |
 | IFC upload and "check extracted attributes" | Browser upload; parsing on the server | Planned (#17) |
-| Map location picker (dropdown stays as the offline alternative) | Browser | Planned (#19) |
+| Map location picker (dropdown stays as the offline alternative) | Browser, `components/location-map.tsx`; pins from reference-data coordinates, no server lookup | Built (#19) |
 
 New screens get a mockup and sign-off before they are built (tickets #15–#19).
 

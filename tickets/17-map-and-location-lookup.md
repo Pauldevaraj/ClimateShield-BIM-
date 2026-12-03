@@ -20,14 +20,18 @@ Pick the project location on a map instead of a dropdown.
 
 ## Backend
 - Location coordinates come from the dataset (added in #6) through reference data (#21).
-- Nearest-location lookup for a picked point; points outside coverage return 'no data for this location', never a guessed value.
+- No server lookup (decided in the 3 December 2026 review, architecture §16.4): only the five pins select a location, in the browser. Any other point shows "No data for this location", never a guessed or nearest value.
+
+## Status (3 December 2026)
+
+Built: a "Pick on a map" button under the Location field opens a map drawn in the page (SVG outline, pins placed from the dataset's coordinates). Pins are buttons; picking one sets the same Location value as the list and confirms it. Tapping anywhere else clears the location, says "No data for this location" and shows no scores. Checked in a browser at 1280 px and 390 px, by mouse and keyboard.
 
 ## Acceptance criteria
-- [ ] The map picker and the 'no data' state match mockup screens 23–24 on desktop and at 390 px.
-- [ ] Selecting each of the five locations on the map gives the same results as the dropdown.
-- [ ] A point outside coverage shows the 'no data' message and no scores.
-- [ ] The map is usable with keyboard and at 390 px.
-- [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
+- [x] The map picker and the 'no data' state match mockup screens 23–24 on desktop and at 390 px.
+- [x] Selecting each of the five locations on the map gives the same results as the dropdown.
+- [x] A point outside coverage shows the 'no data' message and no scores.
+- [x] The map is usable with keyboard and at 390 px.
+- [x] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 
 ## Depends on
 #6, #9, #21
