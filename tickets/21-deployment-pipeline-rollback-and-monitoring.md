@@ -23,7 +23,7 @@ Update the build and deploy pipeline (architecture §12) for a system with a dat
 ## Acceptance criteria
 - [ ] A preview deployment migrates its own database branch automatically.
 - [ ] The rollback runbook is in the repo and has been rehearsed once on a preview.
-- [ ] A forced error appears in Vercel logs within a minute, without personal data.
+- [x] A forced error appears in Vercel logs within a minute, without personal data.
 - [ ] The health-check alert fires when the API is down.
 
 ## Depends on
