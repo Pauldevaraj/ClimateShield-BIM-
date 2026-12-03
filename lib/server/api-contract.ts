@@ -284,24 +284,30 @@ const HazardResult = named(
   ]),
 );
 
+const OverallPriority = named(
+  "OverallPriority",
+  z.discriminatedUnion("status", [
+    z
+      .object({
+        status: z.literal("available"),
+        hazard: z.enum(HAZARD_IDS),
+        score: z.number().int().min(1).max(100),
+        band: z.enum(RISK_BAND_IDS),
+        partial: z.boolean(),
+      })
+      .strict(),
+    z.object({ status: z.literal("unavailable") }).strict(),
+  ]),
+  "The highest hazard score (never an average), or unavailable when no hazard could be scored.",
+);
+
 const Assessment = named(
   "Assessment",
   z
     .object({
       input: ProjectInput,
       hazards: z.array(HazardResult).length(HAZARD_IDS.length),
-      overall: z.discriminatedUnion("status", [
-        z
-          .object({
-            status: z.literal("available"),
-            hazard: z.enum(HAZARD_IDS),
-            score: z.number().int().min(1).max(100),
-            band: z.enum(RISK_BAND_IDS),
-            partial: z.boolean(),
-          })
-          .strict(),
-        z.object({ status: z.literal("unavailable") }).strict(),
-      ]),
+      overall: OverallPriority,
     })
     .strict(),
 );
@@ -395,6 +401,38 @@ export const CreatedProject = named(
   "CreatedProject",
   z.object({ ...savedProjectShape, editToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/).nullable() }).strict(),
   "An anonymous save's edit token is returned once, here: send it as Authorization: Bearer <token> to change or delete the project. A project saved while signed in belongs to the account and has no token (null).",
+);
+
+const ProjectList = named(
+  "ProjectList",
+  z
+    .object({
+      items: z.array(
+        z
+          .object({
+            id: z.uuid(),
+            name: z.string().min(1),
+            location: z.enum(LOCATION_IDS),
+            buildingType: z.enum(BUILDING_TYPES),
+            savedAt: z.iso.datetime(),
+            datasetVersion: z.string(),
+            overall: OverallPriority,
+          })
+          .strict(),
+      ),
+      page: z.int().min(1),
+      pageSize: z.int().min(1).max(50),
+      total: z.int().min(0),
+      liveDatasetVersion: z.string().nullable(),
+    })
+    .strict(),
+  "One page of the signed-in user's projects with each one's newest result (ticket 14).",
+);
+
+export const RenameRequest = named(
+  "RenameRequest",
+  z.object({ name: z.string().min(1).max(100) }).strict(),
+  "The new name, trimmed, 1–100 characters. Nothing else changes.",
 );
 
 // ---------------------------------------------------------------------------
@@ -544,9 +582,57 @@ export const ENDPOINTS: EndpointContract[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/projects",
+    routeFile: "app/api/v1/projects/route.ts",
+    summary: "My projects: the signed-in user's own projects, never anyone else's or anonymous ones.",
+    query: {
+      sort: { description: "assessed (newest first, default), name, or priority (highest first)", pattern: "^(assessed|name|priority)$" },
+      page: { description: "Page number from 1 (default 1)", pattern: "^[1-9][0-9]{0,3}$" },
+      pageSize: { description: "Projects per page, 1–50 (default 20)", pattern: "^[1-9][0-9]?$" },
+    },
+    responses: {
+      200: { description: "One page of projects", body: success(ProjectList) },
+      400: error("A query parameter is malformed or unknown"),
+      401: error("Not signed in"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "PATCH",
     path: "/api/v1/projects/{id}",
     routeFile: "app/api/v1/projects/[id]/route.ts",
-    summary: "A saved project and its stored result. Anyone with the link can view it.",
+    summary:
+      "Rename a project. Same rights as PUT (the owner, or the edit token of an anonymous project). The stored result is not recalculated.",
+    requestBody: RenameRequest,
+    responses: {
+      200: { description: "Renamed", body: success(SavedProject) },
+      400: error("The body is not a JSON object, or has fields other than name"),
+      403: error("Anonymous project: missing or wrong edit token"),
+      404: error("No such project, or another account's project"),
+      413: error("The body is too large"),
+      415: error("The body is not application/json"),
+      422: error("The name is empty or too long; fields.name says which"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/v1/projects/{id}/duplicate",
+    routeFile: "app/api/v1/projects/[id]/duplicate/route.ts",
+    summary: "Copy one of your own projects, with its stored result unchanged, as \"Copy of …\". No body.",
+    responses: {
+      201: { description: "The copy", body: success(SavedProject) },
+      401: error("Not signed in"),
+      404: error("No such project, another account's project, or an anonymous project"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v1/projects/{id}",
+    routeFile: "app/api/v1/projects/[id]/route.ts",
+    summary:
+      "A saved project and its stored result. Anonymous projects: anyone with the link. Projects in an account: their owner only (anyone else gets 404).",
     responses: {
       200: { description: "The project", body: success(SavedProject) },
       404: error("No such project (a malformed id is answered the same way)"),

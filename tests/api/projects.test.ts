@@ -51,6 +51,7 @@ function stored(id: string, snapshot: InputSnapshot, dataset: LoadedDataset, tok
     },
     savedAt: now,
     datasetVersion: dataset.version,
+    datasetVersionId: dataset.id,
     inputSnapshot: structuredClone(snapshot),
     resultSnapshot: calculateSnapshot(snapshot.input, snapshot.appliedHazards, dataset.data),
     tokenHash,
@@ -113,6 +114,33 @@ beforeEach(() => {
         return n;
       }),
       findProject: vi.fn(async (_db: unknown, id: string) => store.get(id) ?? null),
+      renameProject: vi.fn(async (_db: unknown, id: string, name: string) => {
+        store.get(id)!.project.name = name;
+      }),
+      duplicateProject: vi.fn(async (_db: unknown, source: StoredProject, ownerId: string) => {
+        const id = `00000000-0000-4000-8000-${String(++nextId).padStart(12, "0")}`;
+        const copy = structuredClone(source) as StoredProject & { tokenHash: string | null };
+        copy.project = { ...copy.project, id, name: actual.copyName(source.project.name), ownerId, editTokenHash: null };
+        copy.tokenHash = null;
+        store.set(id, copy);
+        return id;
+      }),
+      // The SQL (sorting, paging) runs against Postgres in tests/api/api.db.test.ts; here only the owner filter matters.
+      listProjects: vi.fn(async (_db: unknown, ownerId: string, { page, pageSize }: { page: number; pageSize: number }) => {
+        const mine = [...store.values()].filter((row) => row.project.ownerId === ownerId);
+        return {
+          total: mine.length,
+          items: mine.slice((page - 1) * pageSize, page * pageSize).map((row) => ({
+            id: row.project.id,
+            name: row.project.name,
+            location: row.project.location,
+            buildingType: row.project.buildingType,
+            savedAt: row.savedAt.toISOString(),
+            datasetVersion: row.datasetVersion,
+            overall: row.resultSnapshot.assessment.overall,
+          })),
+        };
+      }),
       deleteProject: vi.fn(async (_db: unknown, id: string) => void store.delete(id)),
     };
   });
@@ -132,6 +160,7 @@ async function routes() {
   const collection = await import("@/app/api/v1/projects/route");
   const item = await import("@/app/api/v1/projects/[id]/route");
   const claimRoute = await import("@/app/api/v1/projects/[id]/claim/route");
+  const duplicateRoute = await import("@/app/api/v1/projects/[id]/duplicate/route");
   const account = await import("@/app/api/v1/account/route");
   const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
   const json = (method: string, url: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -162,6 +191,11 @@ async function routes() {
         ctx(id),
       ),
     deleteAccount: () => account.DELETE(),
+    list: (query = "") => collection.GET(new Request(`http://localhost/api/v1/projects${query}`)),
+    rename: (id: string, body: unknown, token?: string) =>
+      item.PATCH(json("PATCH", `/api/v1/projects/${id}`, body, token ? { authorization: `Bearer ${token}` } : {}), ctx(id)),
+    duplicate: (id: string) =>
+      duplicateRoute.POST(new Request(`http://localhost/api/v1/projects/${id}/duplicate`, { method: "POST" }), ctx(id)),
   };
 }
 
@@ -480,5 +514,148 @@ describe("DELETE /api/v1/account (ticket 13)", () => {
     const res = await api.deleteAccount();
     expect(res.status).toBe(401);
     expect(store.size).toBe(1);
+  });
+});
+
+describe("GET /api/v1/projects (ticket 14)", () => {
+  beforeEach(() => {
+    accountsOn = true;
+  });
+
+  it("lists only the signed-in user's own projects, never anonymous or other users' ones", async () => {
+    const api = await routes();
+    accountsOn = false;
+    await api.post(SAVE); // anonymous
+    accountsOn = true;
+    viewer = BOB;
+    await api.post(SAVE);
+    viewer = ALICE;
+    const mine = (await (await api.post(SAVE)).json()).data;
+    const res = await api.list();
+    expect(res.status).toBe(200);
+    const body = await res.clone().json();
+    expect(contract("GET", "/api/v1/projects")[200].body!.safeParse(body).success).toBe(true);
+    expect(body.data.items.map((p: { id: string }) => p.id)).toEqual([mine.id]);
+    expect(body.data).toMatchObject({ page: 1, pageSize: 20, total: 1, liveDatasetVersion: LIVE.version });
+    expect(body.data.items[0].overall).toEqual(mine.result.assessment.overall);
+    expect(JSON.stringify(body)).not.toMatch(/ownerId|editToken|owner_id/);
+  });
+
+  it("401 when signed out", async () => {
+    const api = await routes();
+    const res = await api.list();
+    expect(res.status).toBe(401);
+    expect((await res.json()).error.code).toBe("unauthorized");
+  });
+
+  it.each([
+    ["?sort=newest"],
+    ["?page=0"],
+    ["?page=abc"],
+    ["?pageSize=51"],
+    ["?pageSize=-1"],
+    ["?owner=someone"],
+  ])("400 for a bad query (%s)", async (query) => {
+    viewer = ALICE;
+    const api = await routes();
+    expect((await api.list(query)).status).toBe(400);
+  });
+
+  it("pages with page and pageSize", async () => {
+    viewer = ALICE;
+    const api = await routes();
+    for (let i = 0; i < 3; i++) await api.post(SAVE);
+    const body = (await (await api.list("?sort=name&page=2&pageSize=2")).json()).data;
+    expect(body).toMatchObject({ page: 2, pageSize: 2, total: 3 });
+    expect(body.items).toHaveLength(1);
+  });
+});
+
+describe("PATCH /api/v1/projects/{id}: rename (ticket 14)", () => {
+  beforeEach(() => {
+    accountsOn = true;
+  });
+
+  it("renames your own project without recalculating it", async () => {
+    viewer = ALICE;
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const res = await api.rename(created.id, { name: "  Annex B  " });
+    expect(res.status).toBe(200);
+    const body = await res.clone().json();
+    expect(contract("PATCH", "/api/v1/projects/{id}")[200].body!.safeParse(body).success).toBe(true);
+    expect(body.data.input.projectName).toBe("Annex B");
+    expect(body.data.result.assessment.input.projectName).toBe("Annex B");
+    expect(body.data.savedAt).toBe(created.savedAt);
+    expect(body.data.result.assessment.overall).toEqual(created.result.assessment.overall);
+  });
+
+  it("404 for another user's project; nothing changes", async () => {
+    viewer = BOB;
+    const api = await routes();
+    const bobs = (await (await api.post(SAVE)).json()).data;
+    viewer = ALICE;
+    expect((await api.rename(bobs.id, { name: "Mine now" })).status).toBe(404);
+    expect(store.get(bobs.id)!.project.name).toBe(DEMO_PROJECT.projectName);
+  });
+
+  it("anonymous project: needs its edit token (403 without)", async () => {
+    const api = await routes();
+    accountsOn = false;
+    const anon = (await (await api.post(SAVE)).json()).data;
+    expect((await api.rename(anon.id, { name: "X" })).status).toBe(403);
+    expect((await api.rename(anon.id, { name: "X" }, anon.editToken)).status).toBe(200);
+  });
+
+  it.each([
+    ["an empty name", { name: "   " }, 422],
+    ["a name over 100 characters", { name: "a".repeat(101) }, 422],
+    ["a name that is not text", { name: 7 }, 422],
+    ["another field", { name: "X", ownerId: "me" }, 400],
+  ])("rejects %s", async (_case, body, status) => {
+    viewer = ALICE;
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const res = await api.rename(created.id, body);
+    expect(res.status).toBe(status);
+    if (status === 422) expect((await res.json()).error.fields).toHaveProperty("name");
+    expect(store.get(created.id)!.project.name).toBe(DEMO_PROJECT.projectName);
+  });
+});
+
+describe("POST /api/v1/projects/{id}/duplicate (ticket 14)", () => {
+  beforeEach(() => {
+    accountsOn = true;
+  });
+
+  it("copies your own project and its stored result as \"Copy of …\"", async () => {
+    viewer = ALICE;
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const res = await api.duplicate(created.id);
+    expect(res.status).toBe(201);
+    const body = await res.clone().json();
+    expect(contract("POST", "/api/v1/projects/{id}/duplicate")[201].body!.safeParse(body).success).toBe(true);
+    expect(body.data.id).not.toBe(created.id);
+    expect(body.data.input.projectName).toBe(`Copy of ${DEMO_PROJECT.projectName}`);
+    expect(body.data.ownedByYou).toBe(true);
+    expect(body.data.savedAt).toBe(created.savedAt);
+    expect(body.data.result.assessment.hazards).toEqual(created.result.assessment.hazards);
+    expect(store.size).toBe(2);
+  });
+
+  it("404 for another user's project or an anonymous one; 401 signed out", async () => {
+    const api = await routes();
+    accountsOn = false;
+    const anon = (await (await api.post(SAVE)).json()).data;
+    accountsOn = true;
+    viewer = BOB;
+    const bobs = (await (await api.post(SAVE)).json()).data;
+    viewer = ALICE;
+    expect((await api.duplicate(bobs.id)).status).toBe(404);
+    expect((await api.duplicate(anon.id)).status).toBe(404);
+    viewer = null;
+    expect((await api.duplicate(bobs.id)).status).toBe(401);
+    expect(store.size).toBe(2);
   });
 });

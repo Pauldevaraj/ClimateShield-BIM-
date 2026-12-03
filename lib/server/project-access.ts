@@ -100,6 +100,6 @@ export function requireChangeRight(request: Request, project: Ownable, viewerId:
 export const SIGN_IN_REQUIRED_MESSAGE = "Sign in to save projects.";
 
 /** 401 for an action that needs a signed-in user. */
-export function signInRequired(): Response {
-  return apiError(401, "unauthorized", SIGN_IN_REQUIRED_MESSAGE);
+export function signInRequired(message: string = SIGN_IN_REQUIRED_MESSAGE): Response {
+  return apiError(401, "unauthorized", message);
 }

@@ -21,13 +21,17 @@ A screen listing a user's saved projects with their latest overall priority.
 ## Backend
 - `GET /api/v1/projects` (signed-in user's projects) with pagination and sorting; duplicate endpoint.
 
+## Status (3 December 2026)
+
+Built: `/projects`, `GET /api/v1/projects` (owner's own, `sort`, `page`, `pageSize`), rename (`PATCH /api/v1/projects/{id}`) and duplicate (`POST /api/v1/projects/{id}/duplicate`). Rename changes only the name; duplicate copies the stored result unchanged. Checked with screenshots against mockups 17–19 at 1280 px and 390 px (with stubbed data). Still open: a run on a preview with a real account (needs sign-up, ticket 13).
+
 ## Acceptance criteria
-- [ ] My projects, the empty state and the delete dialog match mockup screens 17–19 on desktop and at 390 px.
-- [ ] Another user's project answers 404, not 403 (tested).
-- [ ] The list matches the approved design on desktop and at 390 px.
-- [ ] Opening a project shows its saved results.
-- [ ] Deleting asks for confirmation and removes the project's assessments.
-- [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
+- [x] My projects, the empty state and the delete dialog match mockup screens 17–19 on desktop and at 390 px.
+- [x] Another user's project answers 404, not 403 (tested).
+- [x] The list matches the approved design on desktop and at 390 px.
+- [x] Opening a project shows its saved results.
+- [x] Deleting asks for confirmation and removes the project's assessments.
+- [x] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 
 ## Depends on
 #9, #15

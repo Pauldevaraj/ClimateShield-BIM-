@@ -124,6 +124,7 @@ describe("every endpoint that accepts input uses the shared schema", () => {
     "app/api/v1/client-errors/route.ts", // browser error reports, validated by parseClientErrorReport (#23)
     "app/api/auth/[...path]/route.ts", // Neon Auth's API; passwords checked by checkPassword (#15)
     "app/api/v1/projects/[id]/claim/route.ts", // no body: the edit token in the header (#15)
+    "app/api/v1/projects/[id]/duplicate/route.ts", // no body (#16)
   ];
 
   // readSaveRequest (saving, ticket 07) wraps readProjectInput; the next test checks it still does.

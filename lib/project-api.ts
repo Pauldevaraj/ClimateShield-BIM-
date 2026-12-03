@@ -7,7 +7,7 @@
  * it can change it. Accounts (#15) replace the key with sign-in.
  */
 import type { ResultSnapshot } from "@/lib/snapshot";
-import { HAZARD_IDS, type HazardId, type ProjectInput } from "@/lib/types";
+import { HAZARD_IDS, type BuildingType, type HazardId, type LocationId, type OverallPriority, type ProjectInput } from "@/lib/types";
 
 export interface SavedProject {
   id: string;
@@ -35,6 +35,33 @@ export interface SavedProject {
  */
 export interface CreatedProject extends SavedProject {
   editToken: string | null;
+}
+
+/** How My projects can be sorted (ticket 14). */
+export const PROJECT_SORTS = ["assessed", "name", "priority"] as const;
+export type ProjectSort = (typeof PROJECT_SORTS)[number];
+export const PROJECT_LIST_MAX_PAGE_SIZE = 50;
+
+/** One row of My projects: the project and its newest stored result. */
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  location: LocationId;
+  buildingType: BuildingType;
+  /** When the newest result was calculated ("last assessed"). */
+  savedAt: string;
+  datasetVersion: string;
+  overall: OverallPriority;
+}
+
+/** GET /api/v1/projects: one page of the signed-in user's projects. */
+export interface ProjectList {
+  items: ProjectSummary[];
+  page: number;
+  pageSize: number;
+  total: number;
+  /** A row whose datasetVersion differs is shown as "older". */
+  liveDatasetVersion: string | null;
 }
 
 export interface SaveRequest {
@@ -177,6 +204,31 @@ function storedEditTokens(): [string, string][] {
 
 export function fetchProject(id: string): Promise<ApiResult<SavedProject>> {
   return call(`/api/v1/projects/${encodeURIComponent(id)}`, { method: "GET", cache: "no-store" }, json<SavedProject>);
+}
+
+/** My projects (ticket 14): one page of the signed-in user's projects. */
+export function fetchProjectList(sort: ProjectSort, page = 1, pageSize = 20): Promise<ApiResult<ProjectList>> {
+  const query = new URLSearchParams({ sort, page: String(page), pageSize: String(pageSize) });
+  return call(`/api/v1/projects?${query}`, { method: "GET", cache: "no-store" }, json<ProjectList>);
+}
+
+/** Renames one of your projects; the stored result stays as it is. */
+export function renameProject(id: string, name: string): Promise<ApiResult<SavedProject>> {
+  return call(
+    `/api/v1/projects/${encodeURIComponent(id)}`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) },
+    json<SavedProject>,
+  );
+}
+
+/** Copies one of your projects, with its stored result, as "Copy of …". */
+export function duplicateProject(id: string): Promise<ApiResult<SavedProject>> {
+  return call(`/api/v1/projects/${encodeURIComponent(id)}/duplicate`, { method: "POST" }, json<SavedProject>);
+}
+
+/** Deletes one of your projects and all its results. */
+export function deleteOwnedProject(id: string): Promise<ApiResult<null>> {
+  return call(`/api/v1/projects/${encodeURIComponent(id)}`, { method: "DELETE" }, async () => null);
 }
 
 export function projectPath(id: string): string {

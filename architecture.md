@@ -56,7 +56,7 @@ flowchart LR
 | `/` screening page: form, overall priority, five hazard cards, score explanation, scenario chart, interventions with before/after, assumptions, persistent notice. Desktop and mobile layouts (mockup: 8 states in [`mockup/`](./mockup/index.html)) | Prerendered static HTML; all interaction in the browser | Built (MVP, frozen on `demo`) |
 | Saved project view `/p/{id}` (shareable link) | Browser, reads `/api/v1/projects/:id` | Built (#9) |
 | Sign in, sign up, reset password, account, privacy notice | Browser + Neon Auth | Planned (#15) |
-| Project list | Browser, reads `/api/v1/projects` | Planned (#16) |
+| My projects `/projects` | Browser, reads `/api/v1/projects`; rename, duplicate, delete | Built (#16) |
 | IFC upload and "check extracted attributes" | Browser upload; parsing on the server | Planned (#17) |
 | Map location picker (dropdown stays as the offline alternative) | Browser | Planned (#19) |
 
@@ -72,7 +72,9 @@ New screens get a mockup and sign-off before they are built (tickets #15–#19).
 | `/api/*` (anything else) | JSON 404 envelope | Built (#3) |
 | `GET /api/v1/reference-data[?version=]` | Live (or older) dataset for the browser | Built (#21) |
 | `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/:id` | Save runs the engine on the server and stores the snapshot. With accounts on, saving needs sign-in and an owned project is its owner's only (anyone else 404) | Built (#9, #15) |
-| `GET /api/v1/projects` | Signed-in user's own projects only; anonymous projects are never listed | Planned (#16) |
+| `GET /api/v1/projects` | Signed-in user's own projects only, paged and sorted; anonymous projects are never listed | Built (#16) |
+| `PATCH /api/v1/projects/:id` | Rename (same rights as PUT); the stored result is not recalculated | Built (#16) |
+| `POST /api/v1/projects/:id/duplicate` | Copy your own project with its stored result as "Copy of …" | Built (#16) |
 | `POST /api/v1/projects/:id/claim` | Move an anonymous project into the signed-in account, proven by its edit token | Built (#15) |
 | `DELETE /api/v1/account` | Delete the signed-in account (Neon Auth), then its projects | Built (#15) |
 | `/api/auth/*` | Neon Auth's own API (sign-up, sign-in, sign-out, password reset) proxied for a first-party cookie; 12-character password rule enforced here | Built (#15) |
@@ -320,7 +322,8 @@ Built modules are marked **(built)**; the rest are planned, with indicative path
 | `lib/server/api-response.ts` **(built)** | API | Shared `{ data }` / `{ error: { code, message, fields? } }` envelope; unexpected errors become a generic 500 | #3 |
 | `instrumentation.ts`, `lib/server/startup.ts` **(built)** | Server | Validate configuration when the server starts; exit on error | #3 |
 | `app/api/v1/reference-data/route.ts` | API | Live (or requested) dataset version for the browser | #21 |
-| `app/api/v1/projects/route.ts`, `[id]/route.ts` | API | Create, read, update, delete projects; save runs the engine and stores the snapshot | #9 |
+| `app/api/v1/projects/route.ts`, `[id]/route.ts` | API | List (owner's own), create, read, update, rename, delete projects; save runs the engine and stores the snapshot | #9, #16 |
+| `app/api/v1/projects/[id]/duplicate/route.ts`, `components/my-projects.tsx` | API, browser | Duplicate; the My projects page | #16 |
 | `proxy.ts`, `lib/server/rate-limit.ts` | API | Security headers, rate and size limits | #22 |
 | `lib/server/config.ts` **(built)** | Server | Typed environment variables, fail fast | #3 |
 | `lib/server/db.ts` **(built)**, `lib/server/datasets.ts` **(built)**, `lib/server/repositories/*` | Server data access | Database client; read/write dataset versions, projects, assessments | #4, #5, #6 |
