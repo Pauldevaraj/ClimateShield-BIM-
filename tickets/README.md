@@ -48,6 +48,12 @@ Post-MVP backlog: architecture, backend, database, security, operations, screen 
 | --- | --- | --- | --- | --- |
 | 22 | [[Fix] Interventions that change nothing for healthcare at the worst category](22-healthcare-intervention-cap-fix.md) | [#31](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/31) | bug | None |
 
+## Launch
+
+| # | Ticket | Issue | Labels | Depends on |
+| --- | --- | --- | --- | --- |
+| 23 | [[Operations] Go live: production database, launch settings and open checks](23-go-live.md) | to be created | operations, backend, security, post-mvp | #15, #17, the January 2027 demo |
+
 ## Changes from the architecture review
 
 - Added tickets 18 (architecture decision and approval), 19 (reference-data API and assumptions panel), 20 (API security) and 21 (deployment, rollback and monitoring).
@@ -55,3 +61,4 @@ Post-MVP backlog: architecture, backend, database, security, operations, screen 
 - Ticket 04 adds a live dataset version, location coordinates and risk bands in data; ticket 05 now depends on 04.
 - CI database secret (02, 06), expand/contract migrations (03), PDPA privacy and retention (13), server-side chart rendering for PDFs (16), map coordinates (17).
 - Screen tickets 07–12 now require the §10.2 accessibility rules and the §12.2 demo walkthrough, including offline.
+- 3 December 2026 review of tickets against the architecture: added ticket 23 (go live), recorded the open items in architecture §16.4, the IFC client-upload path and map rule in §16.3, and sent fixes for tickets 13–17 to the thread building them.
