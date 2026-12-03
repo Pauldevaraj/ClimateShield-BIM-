@@ -118,31 +118,63 @@ describe("every endpoint that accepts input uses the shared schema", () => {
     });
   }
 
-  // Routes whose body is not project input (e.g. sign-in, #15). Adding one is a reviewed decision.
-  const notProjectInput = [
-    "app/api/[...path]/route.ts", // the JSON 404 for unknown paths
-    "app/api/v1/client-errors/route.ts", // browser error reports, validated by parseClientErrorReport (#23)
-    "app/api/auth/[...path]/route.ts", // Neon Auth's API; passwords checked by checkPassword (#15)
-    "app/api/v1/projects/[id]/claim/route.ts", // no body: the edit token in the header (#15)
-    "app/api/v1/projects/[id]/duplicate/route.ts", // no body (#16)
-  ];
+  // Routes whose write handlers take no project input. Each is a reviewed
+  // decision and must still read its body (if any) through readJsonBody.
+  const notProjectInput: Record<string, RegExp | null> = {
+    "app/api/[...path]/route.ts": null, // the JSON 404 for unknown paths; reads no body
+    "app/api/v1/client-errors/route.ts": /\breadJsonBody\(/, // browser error reports (#23)
+    "app/api/auth/[...path]/route.ts": null, // Neon Auth's API; checkPassword reads via readJsonBody (#15), tested below
+    "app/api/v1/projects/[id]/claim/route.ts": null, // no body: the edit token in the header (#15)
+    "app/api/v1/projects/[id]/duplicate/route.ts": null, // no body (#16)
+  };
 
-  // readSaveRequest (saving, ticket 07) wraps readProjectInput; the next test checks it still does.
-  const VALIDATORS = /\b(readProjectInput|readSaveRequest)\b/;
+  // readSaveRequest (saving, ticket 07) wraps readProjectInput; validateProjectName
+  // is the shared schema's name rule (rename, ticket 14). The tests below check both.
+  const VALIDATORS = /\b(readProjectInput|readSaveRequest|validateProjectName)\(/;
+
+  /** Each exported POST/PUT/PATCH handler's own source, up to the next top-level export. */
+  function writeHandlers(source: string): [string, string][] {
+    const starts = [...source.matchAll(/^export\s+(?:const|async function|function)\s+(\w+)/gm)];
+    return starts
+      .map((m, i) => [m[1], source.slice(m.index, starts[i + 1]?.index ?? source.length)] as [string, string])
+      .filter(([name]) => ["POST", "PUT", "PATCH"].includes(name));
+  }
 
   it("readSaveRequest validates with readProjectInput", () => {
     expect(readFileSync("lib/server/save-request.ts", "utf8")).toMatch(/await readProjectInput\(/);
   });
 
-  it("POST, PUT and PATCH handlers call readProjectInput", () => {
+  it("the auth proxy's password check reads its body with readJsonBody", () => {
+    expect(readFileSync("lib/auth/password-guard.ts", "utf8")).toMatch(/\breadJsonBody\(/);
+  });
+
+  it("rename uses the shared schema's name rule", () => {
+    expect(readFileSync("lib/schema.ts", "utf8")).toMatch(/projectName: projectNameSchema/);
+  });
+
+  it("every POST, PUT and PATCH handler validates with the shared schema, each on its own", () => {
     const files = routeFiles("app/api");
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
-      if (notProjectInput.includes(file)) continue;
       const source = readFileSync(file, "utf8");
-      if (/export\s+(const|async function|function)\s+(POST|PUT|PATCH)\b/.test(source)) {
-        expect(source, `${file} must validate with readProjectInput`).toMatch(VALIDATORS);
+      if (file in notProjectInput) {
+        const reader = notProjectInput[file];
+        if (reader) expect(source, `${file} must read its body with readJsonBody`).toMatch(reader);
+        continue;
+      }
+      for (const [method, handler] of writeHandlers(source)) {
+        expect(handler, `${method} in ${file} must validate with the shared schema`).toMatch(VALIDATORS);
       }
     }
+  });
+
+  it("the handler check looks at each handler, not the whole file", () => {
+    const source = [
+      "export const PUT = async () => { await readSaveRequest(request, live); };",
+      "export const PATCH = async () => { await rename(db, body.name); };",
+    ].join("\n");
+    const handlers = Object.fromEntries(writeHandlers(source));
+    expect(handlers.PUT).toMatch(VALIDATORS);
+    expect(handlers.PATCH).not.toMatch(VALIDATORS);
   });
 });

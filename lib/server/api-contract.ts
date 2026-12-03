@@ -510,7 +510,7 @@ export const ENDPOINTS: EndpointContract[] = [
     requestBody: ClientErrorRequest,
     responses: {
       202: { description: "Logged", body: success(ClientErrorAccepted) },
-      400: error("The body is not valid JSON"),
+      400: error("The body is not valid JSON, or not a JSON object"),
       413: error(`The body is larger than ${MAX_CLIENT_ERROR_BYTES} bytes`),
       415: error("The body is not application/json"),
       422: error("The report is incomplete; fields says which"),

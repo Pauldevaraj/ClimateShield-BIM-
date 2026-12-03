@@ -136,7 +136,7 @@
             }
           },
           "400": {
-            "description": "The body is not valid JSON",
+            "description": "The body is not valid JSON, or not a JSON object",
             "content": {
               "application/json": {
                 "schema": {

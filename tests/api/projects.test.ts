@@ -329,6 +329,22 @@ describe("PUT and DELETE /api/v1/projects/{id}", () => {
     expect(data.appliedHazards).toEqual([]);
   });
 
+  it("422 with the form's messages for invalid input; the stored project is unchanged", async () => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const before = structuredClone(store.get(created.id)!);
+    const bad = { input: { ...DEMO_PROJECT, projectName: "", horizon: "2999" }, appliedHazards: [] };
+    const res = await api.put(created.id, bad, created.editToken);
+    expect(res.status).toBe(422);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_failed");
+    expect(body.error.fields).toMatchObject({
+      projectName: "Enter a project name.",
+      horizon: "Select an assessment horizon.",
+    });
+    expect(store.get(created.id)).toEqual(before);
+  });
+
   it("deletes with the token; the link then answers 404", async () => {
     const api = await routes();
     const created = (await (await api.post(SAVE)).json()).data;
@@ -671,5 +687,53 @@ describe("copyName (ticket 14)", () => {
     expect(name.length).toBeLessThanOrEqual(100);
     expect(name).toBe(`Copy of ${"a".repeat(91)}`);
     expect(name).not.toMatch(/[\uD800-\uDBFF]$/);
+  });
+});
+
+// Ticket 05, criterion 3: every endpoint that writes project input answers
+// invalid input with 422 and per-field errors from the shared schema, and
+// writes nothing. Adding a write route means adding it here.
+describe("invalid input to any write endpoint: 422, per-field errors, nothing written (ticket 05)", () => {
+  const BAD_INPUT = {
+    ...DEMO_PROJECT,
+    projectName: " ",
+    designLifespan: 0,
+    characteristics: { ...DEMO_PROJECT.characteristics, thermalEnvelope: "not-an-option" },
+  };
+
+  type Api = Awaited<ReturnType<typeof routes>>;
+  const cases: [string, (api: Api, id: string, token: string) => Response | Promise<Response>, Record<string, string>][] = [
+    [
+      "POST /api/v1/projects",
+      (api) => api.post({ input: BAD_INPUT, appliedHazards: [] }),
+      {
+        projectName: "Enter a project name.",
+        designLifespan: "Select a design lifespan.",
+        thermalEnvelope: "Select a value for thermal envelope.",
+      },
+    ],
+    [
+      "PUT /api/v1/projects/{id}",
+      (api, id, token) => api.put(id, { input: BAD_INPUT, appliedHazards: [] }, token),
+      {
+        projectName: "Enter a project name.",
+        designLifespan: "Select a design lifespan.",
+        thermalEnvelope: "Select a value for thermal envelope.",
+      },
+    ],
+    ["PATCH /api/v1/projects/{id}", (api, id, token) => api.rename(id, { name: "" }, token), { name: "Enter a project name." }],
+  ];
+
+  it.each(cases)("%s", async (_endpoint, send, fields) => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const snapshot = structuredClone([...store.entries()]);
+
+    const res = await send(api, created.id, created.editToken);
+    expect(res.status).toBe(422);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_failed");
+    expect(body.error.fields).toEqual(fields);
+    expect([...store.entries()]).toEqual(snapshot);
   });
 });
