@@ -89,6 +89,9 @@ Every response uses the same envelope: `{ "data": … }` on success, `{ "error":
 | `npm test` | Vitest unit tests (scoring, bands, missing data, aggregation, interventions) |
 | `npm run build` | Production build. Also validates the JSON datasets, so bad data fails the build |
 | `npm run check` | All of the above, in order. CI runs this on every push and pull request |
+| `npm run db:generate -- --name <change>` | Writes a migration from changes to `lib/server/schema.ts` |
+| `npm run db:check` | Fails if the schema has changes with no migration. CI runs this |
+| `npm run db:migrate` | Applies migrations to `DATABASE_MIGRATION_URL` (owner role). See [`docs/database.md`](./docs/database.md) |
 | `npm run smoke:api` | After a build: checks the server refuses to start without its required variables, and that `GET /api/v1/health` answers. With `SMOKE_DATABASE_URL` set it expects 200 from a real database; without it, a clean 503. CI runs this after `check` |
 
 ## Project structure
@@ -97,12 +100,13 @@ Every response uses the same envelope: `{ "data": … }` on success, `{ "error":
 app/          layout, page, theme (Tailwind v4); api/v1/ route handlers (server only)
 components/   ClimateShieldApp (state owner), form, dashboard, chart, recommendations, assumptions
 lib/          types, risk engine, recommendations, data loading and validation, demo project
-lib/server/   server-only: typed config, API response envelope, database client
+lib/server/   server-only: typed config, API response envelope, database client, schema.ts
+db/migrations/ SQL migrations generated from lib/server/schema.ts
 docs/         database.md (Neon branches, roles, restore runbook)
 instrumentation.ts  validates configuration when the server starts
 data/         climate-scenarios.json, vulnerability-rules.json, intervention-rules.json (synthetic)
-tests/        unit tests; tests/api/ for the API
-scripts/      smoke-api.mjs (built-server smoke test)
+tests/        unit tests; tests/api/ for the API; tests/db/ for the schema (*.db.test.ts need TEST_DATABASE_URL)
+scripts/      smoke-api.mjs (built-server smoke test), db-migrate.ts, db-check-migrations.mjs
 ```
 
 ## Deployment
