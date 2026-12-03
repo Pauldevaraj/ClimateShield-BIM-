@@ -76,7 +76,7 @@ No response sends CORS headers, so another site's scripts cannot read the API. `
 For the saving endpoints in ticket 07 ([#9](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/9)):
 
 - Ids are random UUIDs from the database (`gen_random_uuid()`), never sequential. `parseProjectId` answers a malformed id exactly like an unknown one (`404`).
-- There is no `GET /api/v1/projects` listing. A test fails if one is added.
+- `GET /api/v1/projects` (ticket 14) lists only the signed-in user's own projects. Anonymous projects are never listed; a test checks the query filters by owner.
 - An anonymous save calls `createEditToken()`, stores only `hash` in `projects.edit_token_hash` and returns `token` to the creator once.
 - Reading a project needs only its id. Every change calls `requireEditToken(request, project)`, which wants `Authorization: Bearer <token>` and compares hashes in constant time. A missing and a wrong token get the same `403`. A project with no token hash (owned by an account, #15) cannot be changed with a token.
 

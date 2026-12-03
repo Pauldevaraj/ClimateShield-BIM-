@@ -1,5 +1,5 @@
 // Anonymous saves: random UUID ids, read by link, edit only with the secret token (D14, ticket 20).
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   createEditToken,
@@ -98,11 +98,14 @@ describe("requireEditToken (editing an anonymous project)", () => {
 });
 
 describe("no listing of anonymous projects", () => {
-  it("GET /api/v1/projects does not exist (only GET /api/v1/projects/{id})", () => {
-    const file = "app/api/v1/projects/route.ts";
-    if (!existsSync(file)) return;
-    expect(readFileSync(file, "utf8"), `${file} must not list projects`).not.toMatch(
-      /export\s+(const|async function|function)\s+GET\b/,
-    );
+  // Ticket 14 adds GET /api/v1/projects, the signed-in owner's list. The routes test checks the
+  // behaviour (tests/api/projects.test.ts); this checks the query can only ever filter by owner.
+  it("GET /api/v1/projects lists only the signed-in user's projects", () => {
+    const route = readFileSync("app/api/v1/projects/route.ts", "utf8");
+    expect(route).toMatch(/listProjects\(db, user\.id,/);
+    const query = readFileSync("lib/server/projects.ts", "utf8");
+    const list = query.slice(query.indexOf("export async function listProjects"));
+    expect(list).toMatch(/where p\.owner_id = \$\{ownerId\}/);
+    expect(list).not.toMatch(/owner_id is null/);
   });
 });

@@ -513,11 +513,200 @@
             }
           }
         }
+      },
+      "get": {
+        "summary": "My projects: the signed-in user's own projects, never anyone else's or anonymous ones.",
+        "responses": {
+          "200": {
+            "description": "One page of projects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is malformed or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "assessed (newest first, default), name, or priority (highest first)",
+            "schema": {
+              "type": "string",
+              "pattern": "^(assessed|name|priority)$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, 1–1000 (default 1)",
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9][0-9]{0,2}|1000)$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "Projects per page, 1–50 (default 20)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]?$"
+            }
+          }
+        ]
       }
     },
     "/api/v1/projects/{id}": {
+      "patch": {
+        "summary": "Rename a project. Same rights as PUT (the owner, or the edit token of an anonymous project). The stored result is not recalculated.",
+        "responses": {
+          "200": {
+            "description": "Renamed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProjectEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a JSON object, or has fields other than name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cross-origin write (proxy.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, or another account's project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The name is empty or too long; fields.name says which",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          }
+        }
+      },
       "get": {
-        "summary": "A saved project and its stored result. Anyone with the link can view it.",
+        "summary": "A saved project and its stored result. Anonymous projects: anyone with the link. Projects in an account: their owner only (anyone else gets 404).",
         "responses": {
           "200": {
             "description": "The project",
@@ -702,6 +891,77 @@
           },
           "404": {
             "description": "No such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/duplicate": {
+      "post": {
+        "summary": "Copy one of your own projects, with its stored result unchanged, as \"Copy of …\". No body.",
+        "responses": {
+          "201": {
+            "description": "The copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProjectEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cross-origin write (proxy.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project, another account's project, or an anonymous project",
             "content": {
               "application/json": {
                 "schema": {
@@ -2045,6 +2305,67 @@
           }
         ]
       },
+      "OverallPriority": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "available"
+              },
+              "hazard": {
+                "type": "string",
+                "enum": [
+                  "extreme-rainfall",
+                  "flooding",
+                  "extreme-heat",
+                  "humidity",
+                  "strong-winds"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "band": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "moderate",
+                  "high",
+                  "very-high"
+                ]
+              },
+              "partial": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "status",
+              "hazard",
+              "score",
+              "band",
+              "partial"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "unavailable"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "Assessment": {
         "type": "object",
         "properties": {
@@ -2060,65 +2381,7 @@
             }
           },
           "overall": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "const": "available"
-                  },
-                  "hazard": {
-                    "type": "string",
-                    "enum": [
-                      "extreme-rainfall",
-                      "flooding",
-                      "extreme-heat",
-                      "humidity",
-                      "strong-winds"
-                    ]
-                  },
-                  "score": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100
-                  },
-                  "band": {
-                    "type": "string",
-                    "enum": [
-                      "low",
-                      "moderate",
-                      "high",
-                      "very-high"
-                    ]
-                  },
-                  "partial": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "status",
-                  "hazard",
-                  "score",
-                  "band",
-                  "partial"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "const": "unavailable"
-                  }
-                },
-                "required": [
-                  "status"
-                ],
-                "additionalProperties": false
-              }
-            ]
+            "$ref": "#/components/schemas/OverallPriority"
           }
         },
         "required": [
@@ -2661,6 +2924,110 @@
         ],
         "additionalProperties": false
       },
+      "ProjectList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "location": {
+                  "type": "string",
+                  "enum": [
+                    "shah-alam",
+                    "putrajaya",
+                    "kota-bharu",
+                    "johor-bahru",
+                    "george-town"
+                  ]
+                },
+                "buildingType": {
+                  "type": "string",
+                  "enum": [
+                    "government-office",
+                    "school",
+                    "healthcare-facility"
+                  ]
+                },
+                "savedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "datasetVersion": {
+                  "type": "string"
+                },
+                "overall": {
+                  "$ref": "#/components/schemas/OverallPriority"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "location",
+                "buildingType",
+                "savedAt",
+                "datasetVersion",
+                "overall"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "liveDatasetVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "liveDatasetVersion"
+        ],
+        "additionalProperties": false
+      },
+      "RenameRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
       "RetentionResult": {
         "type": "object",
         "properties": {
@@ -2750,6 +3117,18 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/CreatedProject"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectListEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectList"
           }
         },
         "required": [

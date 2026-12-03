@@ -10,8 +10,10 @@
  * Each save adds an assessment row; the newest one is the project's result.
  */
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
-import type { SavedProject } from "@/lib/project-api";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import type { ProjectSort, ProjectSummary, SavedProject } from "@/lib/project-api";
+import { PROJECT_NAME_MAX_LENGTH } from "@/lib/schema";
+import type { OverallPriority } from "@/lib/types";
 import { calculateSnapshot, type InputSnapshot, type ResultSnapshot } from "@/lib/snapshot";
 import type { Database } from "@/lib/server/db";
 import { createEditToken } from "@/lib/server/project-access";
@@ -22,6 +24,7 @@ export interface StoredProject {
   project: typeof projects.$inferSelect;
   savedAt: Date;
   datasetVersion: string;
+  datasetVersionId: string;
   inputSnapshot: InputSnapshot;
   resultSnapshot: ResultSnapshot;
 }
@@ -79,6 +82,7 @@ export async function findProject(db: Database, id: string): Promise<StoredProje
     .select({
       savedAt: assessments.createdAt,
       datasetVersion: datasetVersions.version,
+      datasetVersionId: assessments.datasetVersionId,
       inputSnapshot: assessments.inputSnapshot,
       resultSnapshot: assessments.resultSnapshot,
     })
@@ -110,6 +114,112 @@ export async function deleteProject(db: Database, id: string): Promise<void> {
   await db.delete(projects).where(eq(projects.id, id));
 }
 
+/** Renames a project. The name is project metadata: stored results keep the inputs they were calculated with. */
+export async function renameProject(db: Database, id: string, name: string): Promise<void> {
+  await db.update(projects).set({ name, updatedAt: new Date() }).where(eq(projects.id, id));
+}
+
+/** "Copy of …", cut to the name limit. */
+export function copyName(name: string): string {
+  // Same limit as the form (UTF-16 length), cut between characters so an emoji is never split.
+  let copy = "";
+  for (const char of `Copy of ${name}`) {
+    if (copy.length + char.length > PROJECT_NAME_MAX_LENGTH) break;
+    copy += char;
+  }
+  return copy.trimEnd();
+}
+
+/**
+ * Duplicates a project into `ownerId`'s account (ticket 14): a new project row
+ * and a copy of the newest stored result, unchanged (same inputs, dataset
+ * version and calculation time). Nothing is recalculated. One batch, so a
+ * copy never exists without its result.
+ */
+export async function duplicateProject(db: Database, source: StoredProject, ownerId: string): Promise<string> {
+  const id = randomUUID();
+  const { project } = source;
+  await db.batch([
+    db.insert(projects).values({
+      id,
+      name: copyName(project.name),
+      location: project.location,
+      buildingType: project.buildingType,
+      designLifespan: project.designLifespan,
+      horizon: project.horizon,
+      characteristics: project.characteristics,
+      appliedHazards: project.appliedHazards,
+      ownerId,
+      editTokenHash: null,
+    }),
+    db.insert(assessments).values({
+      projectId: id,
+      datasetVersionId: source.datasetVersionId,
+      inputSnapshot: source.inputSnapshot,
+      resultSnapshot: source.resultSnapshot,
+      createdAt: source.savedAt,
+    }),
+  ]);
+  return id;
+}
+
+const ORDER_BY: Record<ProjectSort, ReturnType<typeof sql>> = {
+  assessed: sql`a.created_at desc, p.id`,
+  name: sql`lower(p.name), p.name, p.id`,
+  priority: sql`(a.result_snapshot->'assessment'->'overall'->>'score')::numeric desc nulls last, a.created_at desc, p.id`,
+};
+
+type SummaryRow = {
+  id: string;
+  name: string;
+  location: ProjectSummary["location"];
+  building_type: ProjectSummary["buildingType"];
+  saved_at: Date | string;
+  dataset_version: string;
+  overall: OverallPriority | null;
+};
+
+/**
+ * One page of an account's projects with each one's newest result (ticket 14).
+ * Only `ownerId`'s projects: anonymous projects are never listed.
+ */
+export async function listProjects(
+  db: Database,
+  ownerId: string,
+  { sort, page, pageSize }: { sort: ProjectSort; page: number; pageSize: number },
+): Promise<{ items: ProjectSummary[]; total: number }> {
+  const [rows, counted] = await Promise.all([
+    db.execute<SummaryRow>(sql`
+      select p.id, p.name, p.location, p.building_type, a.created_at as saved_at, dv.version as dataset_version,
+             a.result_snapshot->'assessment'->'overall' as overall
+      from ${projects} p
+      join lateral (
+        select created_at, dataset_version_id, result_snapshot from ${assessments}
+        where project_id = p.id order by created_at desc limit 1
+      ) a on true
+      join ${datasetVersions} dv on dv.id = a.dataset_version_id
+      where p.owner_id = ${ownerId}
+      order by ${ORDER_BY[sort]}
+      limit ${pageSize} offset ${(page - 1) * pageSize}`),
+    // Counts what the page query can return: projects with at least one result.
+    db.execute<{ total: number }>(sql`
+      select count(*)::int as total from ${projects} p
+      where p.owner_id = ${ownerId} and exists (select 1 from ${assessments} where project_id = p.id)`),
+  ]);
+  return {
+    total: counted.rows[0]?.total ?? 0,
+    items: rows.rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      location: r.location,
+      buildingType: r.building_type,
+      savedAt: new Date(r.saved_at).toISOString(),
+      datasetVersion: r.dataset_version,
+      overall: r.overall ?? { status: "unavailable" },
+    })),
+  };
+}
+
 /** What GET, POST and PUT return. Never includes the owner or the token hash. */
 export function toSavedProject(
   stored: StoredProject,
@@ -119,15 +229,21 @@ export function toSavedProject(
     viewerId = null,
   }: { liveDatasetVersion: string | null; disclaimer: string; viewerId?: string | null },
 ): SavedProject {
+  // A rename changes only the project's name, so the stored inputs show the current one.
+  const name = stored.project.name;
+  const { assessment } = stored.resultSnapshot;
   return {
     id: stored.project.id,
-    input: stored.inputSnapshot.input,
+    input: { ...stored.inputSnapshot.input, projectName: name },
     appliedHazards: stored.inputSnapshot.appliedHazards,
     createdAt: stored.project.createdAt.toISOString(),
     savedAt: stored.savedAt.toISOString(),
     datasetVersion: stored.datasetVersion,
     liveDatasetVersion,
-    result: stored.resultSnapshot,
+    result: {
+      ...stored.resultSnapshot,
+      assessment: { ...assessment, input: { ...assessment.input, projectName: name } },
+    },
     disclaimer,
     ownedByYou: viewerId !== null && stored.project.ownerId === viewerId,
   };

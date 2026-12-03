@@ -85,6 +85,11 @@ export function AccountMenu() {
           </p>
           <ul>
             <li>
+              <Link href="/projects" className={item} onClick={() => setOpen(false)}>
+                My projects
+              </Link>
+            </li>
+            <li>
               <Link href="/" className={item} onClick={() => setOpen(false)}>
                 New screening
               </Link>

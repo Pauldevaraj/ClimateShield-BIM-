@@ -103,4 +103,55 @@ describe.skipIf(!url)("API against a real database", () => {
     }
     expect((await item.GET(send("GET", `/api/v1/projects/${id}`), ctx(id))).status).toBe(404);
   });
+
+  it("lists only an owner's projects, sorted and paged, and renames and duplicates without recalculating (ticket 14)", async () => {
+    const { getDb } = await import("@/lib/server/db");
+    const { liveDataset } = await import("@/lib/server/project-input");
+    const projectsDb = await import("@/lib/server/projects");
+    const db = getDb();
+    const live = await liveDataset(db);
+    if (!live.ok) throw new Error("no live dataset");
+    const owner = `test-owner-${crypto.randomUUID()}`;
+    const other = `test-owner-${crypto.randomUUID()}`;
+    const save = (name: string, horizon: "2030" | "2050" | "2075", ownerId: string | null) =>
+      projectsDb.createProject(db, { input: { ...DEMO_PROJECT, projectName: name, horizon }, appliedHazards: [] }, live.value, ownerId);
+
+    const a = await save("bravo", "2030", owner);
+    const b = await save("Alpha", "2075", owner);
+    await save("other user's", "2075", other);
+    const anon = await save("anonymous", "2075", null);
+    try {
+      const list = (sort: "assessed" | "name" | "priority", page = 1, pageSize = 20) =>
+        projectsDb.listProjects(db, owner, { sort, page, pageSize });
+
+      const newest = await list("assessed");
+      expect(newest.total).toBe(2);
+      expect(newest.items.map((p) => p.id)).toEqual([b.id, a.id]);
+      expect((await list("name")).items.map((p) => p.name)).toEqual(["Alpha", "bravo"]);
+      const byPriority = (await list("priority")).items;
+      const score = (p: (typeof byPriority)[number]) => (p.overall.status === "available" ? p.overall.score : 0);
+      expect(score(byPriority[0])).toBeGreaterThanOrEqual(score(byPriority[1]));
+      expect((await list("assessed", 2, 1)).items.map((p) => p.id)).toEqual([a.id]);
+      expect(newest.items[0].datasetVersion).toBe(live.value.version);
+
+      await projectsDb.renameProject(db, a.id, "Charlie");
+      const renamed = (await projectsDb.findProject(db, a.id))!;
+      expect(renamed.project.name).toBe("Charlie");
+      const before = (await list("assessed")).items.find((p) => p.id === a.id)!;
+      expect(before.name).toBe("Charlie");
+
+      const copyId = await projectsDb.duplicateProject(db, renamed, owner);
+      const copy = (await projectsDb.findProject(db, copyId))!;
+      expect(copy.project.name).toBe("Copy of Charlie");
+      expect(copy.project.ownerId).toBe(owner);
+      expect(copy.project.editTokenHash).toBeNull();
+      expect(copy.savedAt.toISOString()).toBe(renamed.savedAt.toISOString());
+      expect(copy.resultSnapshot).toEqual(renamed.resultSnapshot);
+      expect((await list("assessed")).total).toBe(3);
+    } finally {
+      await projectsDb.deleteProjectsOf(db, owner);
+      await projectsDb.deleteProjectsOf(db, other);
+      await projectsDb.deleteProject(db, anon.id);
+    }
+  });
 });
