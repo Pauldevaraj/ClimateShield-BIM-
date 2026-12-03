@@ -17,10 +17,10 @@ Set up the server side of the existing Next.js app so later tickets have somewhe
 - The page itself stays statically prerendered; only `/api/*` runs on the server (architecture §10.3 as amended in #20).
 
 ## Acceptance criteria
-- [ ] `GET /api/v1/health` returns 200 locally and on a Vercel preview deployment.
-- [ ] Missing required environment variables stop the server from starting with a clear message.
-- [ ] Existing 48 unit tests and `npm run check` still pass.
-- [ ] README documents the new environment variables and how to run the API locally.
+- [x] `GET /api/v1/health` returns 200 locally and on a Vercel preview deployment.
+- [x] Missing required environment variables stop the server from starting with a clear message.
+- [x] Existing 48 unit tests and `npm run check` still pass.
+- [x] README documents the new environment variables and how to run the API locally.
 
 ## Depends on
 #20

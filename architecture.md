@@ -5,7 +5,7 @@
 **Status of this document:** describes two things:
 
 1. **The MVP as built.** Sections without a *Post-MVP* label describe the code in the repository today and what runs in production (see [§13 Implementation status](#13-implementation-status)).
-2. **The post-MVP target architecture.** Subsections labelled **Post-MVP** describe the backend, database and features planned in [`tickets/`](./tickets/README.md) (GitHub issues #3–#23). Decisions D12–D14 (§14) govern them. None of it is built yet. Approval and the demo freeze are recorded in [§16](#16-post-mvp-approval-and-rollout).
+2. **The post-MVP target architecture.** Subsections labelled **Post-MVP** describe the backend, database and features planned in [`tickets/`](./tickets/README.md) (GitHub issues #3–#23). Decisions D12–D14 (§14) govern them. It is being built ticket by ticket; each ticket file shows which acceptance criteria are done. Approval and the demo freeze are recorded in [§16](#16-post-mvp-approval-and-rollout).
 
 > Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.
 
