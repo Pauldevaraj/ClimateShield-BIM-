@@ -420,6 +420,18 @@ export interface EndpointContract {
   responses: Record<number, ResponseContract>;
 }
 
+const RetentionResult = named(
+  "RetentionResult",
+  z
+    .object({
+      anonymousDeleted: z.int().min(0),
+      orphanedDeleted: z.int().min(0),
+      ownerCheckRan: z.boolean(),
+    })
+    .strict(),
+  "What the daily deletion job removed (ticket 13).",
+);
+
 const error = (description: string): ResponseContract => ({ description, body: ErrorEnvelope });
 
 export const ENDPOINTS: EndpointContract[] = [
@@ -472,6 +484,18 @@ export const ENDPOINTS: EndpointContract[] = [
     responses: {
       404: error("Production: no such endpoint"),
       500: error("Preview and development: the forced error"),
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v1/jobs/retention",
+    routeFile: "app/api/v1/jobs/retention/route.ts",
+    summary:
+      "Daily deletion job, called by Vercel Cron with the CRON_SECRET bearer token. Anything else gets a 404.",
+    responses: {
+      200: { description: "Deleted counts", body: success(RetentionResult) },
+      404: error("Missing or wrong token: no such endpoint"),
+      500: error("Unexpected server error"),
     },
   },
   {
