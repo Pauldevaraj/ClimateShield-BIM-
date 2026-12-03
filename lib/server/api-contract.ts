@@ -10,6 +10,7 @@
  * Server and tests only. Uses `zod`, already approved (architecture §16.3).
  */
 import { z } from "zod";
+import type { ApiErrorCode } from "@/lib/server/api-response";
 import {
   BUILDING_TYPES,
   CHARACTERISTIC_IDS,
@@ -33,6 +34,7 @@ function named<T extends z.ZodType>(id: string, schema: T, description?: string)
 
 export const API_ERROR_CODES = [
   "bad_request",
+  "unauthorized",
   "forbidden",
   "not_found",
   "method_not_allowed",
@@ -42,6 +44,11 @@ export const API_ERROR_CODES = [
   "internal_error",
   "service_unavailable",
 ] as const;
+
+// Every code the routes can send is described, and nothing else (ticket 06).
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const errorCodesMatch: Same<(typeof API_ERROR_CODES)[number], ApiErrorCode> = true;
+void errorCodesMatch;
 
 export const ErrorEnvelope = named(
   "ErrorEnvelope",

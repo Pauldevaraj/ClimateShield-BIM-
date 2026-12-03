@@ -5,10 +5,13 @@
 // browser parses that JSON (parseReferenceData) and runs the engine. These
 // tests run the engine on both sides for every location × building type ×
 // horizon in the synthetic dataset, at every characteristic category, and
-// require identical results. Ticket 07 extends this to the snapshot stored on save.
+// require identical results. The snapshot stored on save is held to the same
+// engine for the whole matrix below, and tests/api/api.db.test.ts saves and
+// reopens projects through the real routes and database.
 import { describe, expect, it } from "vitest";
 import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/data";
 import { compareInterventions } from "@/lib/recommendations";
+import { calculateSnapshot } from "@/lib/snapshot";
 import { BUNDLED_REFERENCE_DATA, parseReferenceData, type ReferenceData } from "@/lib/reference-data";
 import { assessAcrossHorizons, assessProject } from "@/lib/risk-engine";
 import { ReferenceDataResponse } from "@/lib/server/api-contract";
@@ -93,6 +96,30 @@ describe("server and browser parity", () => {
       compared++;
     }
     expect(compared).toBe(LOCATION_IDS.length * BUILDING_TYPES.length * HORIZONS.length * OPTION_COUNT);
+  });
+});
+
+describe("the snapshot stored on save", () => {
+  const server = viaServer(FILES);
+  /** What the database stores (jsonb) and the API sends back. */
+  const stored = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+  it(`equals assessProject, assessAcrossHorizons and compareInterventions in the browser, for every input, with and without interventions applied`, () => {
+    let compared = 0;
+    for (const input of allInputs()) {
+      for (const applied of [[], HAZARD_IDS]) {
+        const snapshot = stored(calculateSnapshot(input, [...applied], server));
+        const browser = BUNDLED_REFERENCE_DATA;
+        const label = JSON.stringify({ input, applied });
+        expect(snapshot.assessment, label).toEqual(stored(assessProject(input, browser.climate, browser.vulnerability)));
+        expect(snapshot.scenarioSweep, label).toEqual(stored(assessAcrossHorizons(input, browser.climate, browser.vulnerability)));
+        expect(snapshot.interventionComparison, label).toEqual(
+          stored(compareInterventions(input, [...applied], browser.climate, browser.vulnerability, browser.interventions)),
+        );
+        compared++;
+      }
+    }
+    expect(compared).toBe(2 * LOCATION_IDS.length * BUILDING_TYPES.length * HORIZONS.length * OPTION_COUNT);
   });
 });
 

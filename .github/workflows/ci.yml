@@ -99,12 +99,18 @@ jobs:
         run: npm run db:migrate
 
       - name: Database constraint and dataset tests
-        run: npx vitest run tests/db
+        run: |
+          npx vitest run tests/db --reporter=default --reporter=json --outputFile=db-tests.json
+          node scripts/assert-tests-ran.mjs db-tests.json
 
   # Applies every migration to a throwaway Neon branch made from production
   # (so new migrations are tested against the real schema), runs the database
-  # tests, imports and promotes the datasets, then deletes the branch. Needs the NEON_API_KEY secret and
-  # the NEON_PROJECT_ID variable (docs/database.md); skipped until they exist.
+  # tests, imports and promotes the datasets, runs the API integration tests,
+  # then deletes the branch. Needs the NEON_API_KEY secret and the
+  # NEON_PROJECT_ID variable (docs/database.md). Whether to add them is the
+  # owner's decision (architecture §16.4); until then the job skips with a
+  # warning. Once they are set, every step must run its tests: a step whose
+  # tests all skip fails (scripts/assert-tests-ran.mjs, ticket 06).
   migrations:
     runs-on: ubuntu-latest
     needs: check
@@ -123,7 +129,7 @@ jobs:
           if [ -n "$NEON_API_KEY" ] && [ -n "$NEON_PROJECT_ID" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::NEON_API_KEY or NEON_PROJECT_ID is not set; skipping the database migration test. See docs/database.md."
+            echo "::warning::NEON_API_KEY or NEON_PROJECT_ID is not set: the migration and API integration tests did NOT run, although this job shows as passed. See docs/database.md."
           fi
 
       - uses: actions/checkout@v4
@@ -150,7 +156,10 @@ jobs:
             '{branch: {name: $name, expires_at: $expires}, endpoints: [{type: "read_write"}]}')
           id=$(curl -sSf -X POST "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
             -H "Authorization: Bearer $NEON_API_KEY" -H "Content-Type: application/json" \
-            -d "$body" | jq -r '.branch.id')
+            -d "$body" | jq -r '.branch.id // empty')
+          # Recorded at once, so the delete step runs even if a later line fails.
+          # Without an id there is nothing to delete; the branch then expires on its own.
+          [ -n "$id" ] || { echo "::error::Neon created no branch id; branch $name expires at $expires."; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
           uri() {
             curl -sSf -G "$NEON_API/projects/$NEON_PROJECT_ID/connection_uri" \
@@ -180,7 +189,9 @@ jobs:
 
       - name: Database constraint and dataset tests
         if: steps.branch.outputs.id != ''
-        run: npx vitest run tests/db
+        run: |
+          npx vitest run tests/db --reporter=default --reporter=json --outputFile=db-tests.json
+          node scripts/assert-tests-ran.mjs db-tests.json
 
       # The real scripts end to end, as the app role: import, re-import (must be a no-op), promote.
       - name: Import, re-import and promote the datasets
@@ -199,7 +210,10 @@ jobs:
       # The real route handlers against this branch, as the app role, now that a dataset is live (ticket 06).
       - name: API integration tests
         if: steps.branch.outputs.id != ''
-        run: TEST_DATABASE_URL="$APP_DATABASE_URL" npx vitest run tests/api/api.db.test.ts
+        run: |
+          TEST_DATABASE_URL="$APP_DATABASE_URL" npx vitest run tests/api/api.db.test.ts \
+            --reporter=default --reporter=json --outputFile=api-tests.json
+          node scripts/assert-tests-ran.mjs api-tests.json
 
       - name: Delete throwaway database branch
         if: always() && steps.branch.outputs.id != ''
