@@ -1,4 +1,4 @@
-import { bandLabel } from "@/lib/risk-engine";
+import { bandLabel } from "@/lib/data";
 import type { RiskBand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 

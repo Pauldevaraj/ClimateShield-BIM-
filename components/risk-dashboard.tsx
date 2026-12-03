@@ -4,8 +4,16 @@ import { useState } from "react";
 import { AlertTriangle, Info } from "lucide-react";
 import { RiskBadge } from "@/components/risk-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { characteristicDefinition, climateDataset, hazardLabel, optionLabel, vulnerabilityRules } from "@/lib/data";
-import { bandLabel, designLifeEndYear, RISK_BANDS } from "@/lib/risk-engine";
+import {
+  bandLabel,
+  characteristicDefinition,
+  climateDataset,
+  hazardLabel,
+  optionLabel,
+  riskBand,
+  vulnerabilityRules,
+} from "@/lib/data";
+import { designLifeEndYear } from "@/lib/risk-engine";
 import type { Assessment, AvailableHazardResult, HazardResult, RiskBand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +36,7 @@ function Breakdown({ result, assessment }: { result: AvailableHazardResult; asse
   const def = characteristicDefinition(result.characteristic);
   const option = def?.options.find((o) => o.id === result.characteristicOption);
   const bt = vulnerabilityRules.buildingTypes.find((b) => b.id === assessment.input.buildingType);
-  const band = RISK_BANDS.find((b) => b.band === result.band)!;
+  const band = riskBand(result.band);
   const label = hazardLabel(result.hazard).toLowerCase();
 
   const factors = [

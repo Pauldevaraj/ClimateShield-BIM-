@@ -1,7 +1,6 @@
 // Schema checks that need no database: they read the Drizzle schema and the generated SQL.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { RISK_BANDS } from "@/lib/risk-engine";
 import {
   buildingTypeEnum,
   characteristicIdEnum,
@@ -10,7 +9,15 @@ import {
   locationIdEnum,
   riskBandEnum,
 } from "@/lib/server/schema";
-import { BUILDING_TYPES, CHARACTERISTIC_IDS, HAZARD_IDS, HORIZONS, LOCATION_IDS } from "@/lib/types";
+import { climateDataset } from "@/lib/data";
+import {
+  BUILDING_TYPES,
+  CHARACTERISTIC_IDS,
+  HAZARD_IDS,
+  HORIZONS,
+  LOCATION_IDS,
+  RISK_BAND_IDS,
+} from "@/lib/types";
 
 const migrationSql = readdirSync("db/migrations")
   .filter((f) => f.endsWith(".sql"))
@@ -25,7 +32,7 @@ describe("database enums match lib/types.ts", () => {
     ["hazard_id", hazardIdEnum.enumValues, HAZARD_IDS],
     ["horizon", horizonEnum.enumValues, HORIZONS],
     ["characteristic_id", characteristicIdEnum.enumValues, CHARACTERISTIC_IDS],
-    ["risk_band", riskBandEnum.enumValues, RISK_BANDS.map((b) => b.band)],
+    ["risk_band", riskBandEnum.enumValues, RISK_BAND_IDS],
   ])("%s", (name, schemaValues, typeValues) => {
     expect([...schemaValues]).toEqual([...typeValues]);
     const created = new RegExp(`CREATE TYPE "public"\\."${name}" AS ENUM\\(([^)]*)\\)`).exec(migrationSql);
@@ -51,6 +58,11 @@ describe("missing data is NULL, never 0 (D6)", () => {
 });
 
 describe("dataset versions", () => {
+  it("the dataset defines a band for every risk_band value, in order", () => {
+    expect(climateDataset.riskBands.bands.map((b) => b.band)).toEqual([...RISK_BAND_IDS]);
+  });
+
+
   it("allow at most one live version", () => {
     expect(migrationSql).toContain(
       'CREATE UNIQUE INDEX "dataset_versions_one_live_idx" ON "dataset_versions" USING btree ("is_live") WHERE "dataset_versions"."is_live"',

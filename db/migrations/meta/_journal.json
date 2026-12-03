@@ -8,6 +8,13 @@
       "when": 1796210404698,
       "tag": "0000_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796211709365,
+      "tag": "0001_dataset_promotions",
+      "breakpoints": true
     }
   ]
 }
