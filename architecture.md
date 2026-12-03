@@ -797,4 +797,5 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 | Auth provider | **Decided:** Neon Auth (users stored in the project database). | #15 |
 | Rate limiting | **Decided:** Vercel Firewall rules. | #22 |
 | Error monitoring | **Decided:** Vercel's built-in logs and observability. No third-party error-monitoring service. | #23 |
+| Extra libraries for the database tickets | **Decided (3 December 2026):** `zod` for the shared input validation (D2, #7). Development tools only, never shipped to users: `drizzle-kit` (migrations), `pg` and `@types/pg` (migration scripts and database tests), `tsx` (runs the `db:*` scripts). `main` only, never `demo`. | #5, #6, #7 |
 | Data retention period | **Open.** The project owner will decide. Needed before accounts (#15) ship. | #15 |

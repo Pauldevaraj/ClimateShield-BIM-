@@ -23,10 +23,10 @@ Record and approve the decision to add a backend, and update `architecture.md` s
 - Confirm the January 2027 demo build is tagged and frozen before backend work merges to `main`, or that backend work stays behind a flag until after the demo.
 
 ## Acceptance criteria
-- [ ] Decision records D12–D14 are merged into `architecture.md` §14 and D1/D2 are marked superseded/amended.
-- [ ] All listed sections describe the new system; diagrams updated.
-- [ ] Approval is recorded with a date.
-- [ ] A demo-freeze tag (or feature-flag plan) exists.
+- [x] Decision records D12–D14 are merged into `architecture.md` §14 and D1/D2 are marked superseded/amended.
+- [x] All listed sections describe the new system; diagrams updated.
+- [x] Approval is recorded with a date (architecture §16.1, 2 December 2026).
+- [x] The demo is frozen: the `demo` branch at commit `70f2c01` (architecture §16.2). A branch was chosen instead of a tag.
 
 ## Depends on
 None
