@@ -29,7 +29,7 @@ Hosted Postgres for the post-MVP backend (ticket 02, issue #4). Decisions: [`arc
 | Role | Rights | Used by |
 | --- | --- | --- |
 | `neondb_owner` | Owns the database and its tables | Migrations only (ticket 03). Never set as the app's `DATABASE_URL`. |
-| `climateshield_app` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables in `public` owned by `neondb_owner` (now and in future, through default privileges), except `dataset_promotions`, an audit log it may only read and add to (migration 0003); `SELECT` on `neon_auth.user.id` (migration 0002, re-applied by every `db:migrate` so it appears once Neon Auth is set up); sequence usage. Not a superuser; cannot create tables, databases or roles. | The app (`DATABASE_URL`). |
+| `climateshield_app` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables in `public` owned by `neondb_owner` (now and in future, through default privileges), except `dataset_promotions`, an audit log it may only read and add to (migration 0003), and the dataset tables (`dataset_versions` and the tables keyed by it), which it may only read and add to, plus `UPDATE` on `dataset_versions.is_live` and `promoted_at` for `db:promote` (migration 0004); `SELECT` on `neon_auth.user.id` (migration 0002, re-applied by every `db:migrate` so it appears once Neon Auth is set up); sequence usage. Not a superuser; cannot create tables, databases or roles. | The app (`DATABASE_URL`). |
 
 Each branch has its own `climateshield_app` password, so a leaked development credential cannot reach production.
 
@@ -84,7 +84,7 @@ The three JSON files in `data/` are imported into the database as **dataset vers
 | --- | --- |
 | `npm run db:import -- --dry-run` | Validates the files and prints the version and checksum. No database. CI runs this. |
 | `npm run db:import` | Validates, then imports into `DATABASE_URL` as a new version in one transaction. Does not make it live. |
-| `npm run db:promote -- <version>` | Makes that version live and records the promotion. Without a version, lists versions and recent promotions. |
+| `npm run db:promote -- <version>` | Makes that version live and records the promotion. Without a version, lists versions and recent promotions and changes nothing. |
 | `npm run db:import -- --dir <folder>` | Imports files from another folder (same three file names). |
 
 Both commands use `DATABASE_URL`: the app role `climateshield_app` has the rights they need, so the owner role is not required. Point it at the branch you mean to change.
@@ -94,7 +94,7 @@ Both commands use `DATABASE_URL`: the app role `climateshield_app` has the right
 - **Bad data is never imported.** The `lib/data.ts` validators (§6.3) run before any connection: the `synthetic-demonstration` guard, D4 (no characteristic used by two hazards), ordinals 1–5 or `null`, complete intervention upgrade tables, provisional risk bands covering 0–100, approximate town-centre coordinates. A field with no database column is rejected too, so nothing is silently dropped. Rejected means nothing was written.
 - **One version per content.** The checksum is SHA-256 of exactly what is stored. Importing unchanged data prints `Unchanged` and writes nothing.
 - **Bump `meta.version` in `data/climate-scenarios.json` for any data change**, in any of the three files. It is the dataset version. Changed data under an existing version is refused.
-- **Versions are never edited or deleted.** Saved assessments reference the version they used (`RESTRICT`).
+- **Versions are never edited or deleted.** Saved assessments reference the version they used (`RESTRICT`), and the app role cannot `UPDATE`, `DELETE` or `TRUNCATE` any dataset table (migration 0004). The one exception is `dataset_versions.is_live` and `promoted_at`, which `db:promote` must change. Known limit: the app role could therefore switch the live version without a `dataset_promotions` row; only `promoteDataset` writes `is_live`, and it always logs.
 - **One live version.** New saves and the reference-data API read the live version (`getLiveDataset`); existing assessments keep theirs. Promoting is logged in `dataset_promotions` with `PROMOTED_BY` (or your OS user name) and the database role. **To roll data back, promote the previous version.**
 
 **Typical release of a data change**

@@ -180,6 +180,40 @@ describe.skipIf(!url)("schema constraints (database)", () => {
     expect(await priv("TRUNCATE")).toBe(false);
   });
 
+  it("lets the app role add and read dataset versions but change only which one is live (migration 0004)", async (ctx) => {
+    const { rows } = await client.query(`select exists (select 1 from pg_roles where rolname = 'climateshield_app') as ok`);
+    if (!rows[0].ok) return ctx.skip(); // a branch without the app role
+    const tablePriv = async (table: string, p: string) =>
+      (await client.query(`select has_table_privilege('climateshield_app', $1, $2) as ok`, [table, p])).rows[0].ok;
+    for (const table of [
+      "dataset_versions",
+      "hazards",
+      "horizons",
+      "locations",
+      "exposure_values",
+      "severity_values",
+      "characteristics",
+      "characteristic_options",
+      "hazard_characteristics",
+      "building_types",
+      "intervention_rules",
+      "risk_bands",
+    ]) {
+      expect(await tablePriv(table, "SELECT"), `${table} SELECT`).toBe(true);
+      expect(await tablePriv(table, "INSERT"), `${table} INSERT`).toBe(true);
+      expect(await tablePriv(table, "UPDATE"), `${table} UPDATE`).toBe(false);
+      expect(await tablePriv(table, "DELETE"), `${table} DELETE`).toBe(false);
+      expect(await tablePriv(table, "TRUNCATE"), `${table} TRUNCATE`).toBe(false);
+    }
+    const columnUpdate = async (column: string) =>
+      (await client.query(`select has_column_privilege('climateshield_app', 'dataset_versions', $1, 'UPDATE') as ok`, [column]))
+        .rows[0].ok;
+    expect(await columnUpdate("is_live")).toBe(true);
+    expect(await columnUpdate("promoted_at")).toBe(true);
+    expect(await columnUpdate("checksum")).toBe(false);
+    expect(await columnUpdate("version")).toBe(false);
+  });
+
   it("lets the app role read Neon Auth user ids when Neon Auth is present", async (ctx) => {
     const { rows } = await client.query(
       `select to_regclass('neon_auth.user') is not null as auth,
