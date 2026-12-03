@@ -14,6 +14,7 @@
  */
 import { and, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "@/lib/server/db";
+import { log } from "@/lib/server/log";
 import { projects } from "@/lib/server/schema";
 
 export const ANONYMOUS_RETENTION_MONTHS = 12;
@@ -44,12 +45,39 @@ export async function runRetention(db: Database, now: Date = new Date()): Promis
   ).rows;
   if (!exists) return { anonymousDeleted: anonymous.length, orphanedDeleted: 0, ownerCheckRan: false };
 
-  const orphaned = await db
-    .delete(projects)
-    .where(
-      sql`${projects.ownerId} is not null and not exists (select 1 from neon_auth."user" u where u.id::text = ${projects.ownerId})`,
-    )
-    .returning({ id: projects.id });
+  // Safety net: if Neon Auth's users look wiped or replaced (a branch reset, a re-provisioned
+  // Auth), most owned projects would suddenly look orphaned. Delete nothing then, and log it.
+  const orphanCondition = sql`${projects.ownerId} is not null and not exists (select 1 from neon_auth."user" u where u.id::text = ${projects.ownerId})`;
+  const [{ owned, orphans, users }] = (
+    await db.execute<{ owned: number; orphans: number; users: number }>(sql`
+      select
+        (select count(*)::int from ${projects} where ${projects.ownerId} is not null) as owned,
+        (select count(*)::int from ${projects} where ${orphanCondition}) as orphans,
+        (select count(*)::int from neon_auth."user") as users`)
+  ).rows;
+  if (orphans > 0 && !orphanDeletionLooksSafe({ owned, orphans, users })) {
+    log("error", "retention: orphan deletion skipped, too many projects without an owner", { owned, orphans, users });
+    return { anonymousDeleted: anonymous.length, orphanedDeleted: 0, ownerCheckRan: false };
+  }
+
+  const orphaned = await db.delete(projects).where(orphanCondition).returning({ id: projects.id });
 
   return { anonymousDeleted: anonymous.length, orphanedDeleted: orphaned.length, ownerCheckRan: true };
+}
+
+/** At most this many orphaned projects are deleted in one run without the ratio check. */
+export const ORPHAN_SMALL_BATCH = 5;
+/** Above the small batch, orphans may be at most this share of all owned projects. */
+export const ORPHAN_MAX_SHARE = 0.2;
+
+/**
+ * Account deletions remove their projects straight away, so orphans should be
+ * rare. Refuse when Neon Auth has no users at all, or when many projects at
+ * once (more than ORPHAN_SMALL_BATCH and more than ORPHAN_MAX_SHARE of owned
+ * projects) have lost their owner: that points at a problem with the user
+ * table, not at deleted accounts.
+ */
+export function orphanDeletionLooksSafe({ owned, orphans, users }: { owned: number; orphans: number; users: number }): boolean {
+  if (users === 0) return false;
+  return orphans <= ORPHAN_SMALL_BATCH || orphans <= owned * ORPHAN_MAX_SHARE;
 }
