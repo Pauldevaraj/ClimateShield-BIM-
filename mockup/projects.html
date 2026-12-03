@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimateShield BIM — my projects</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F5F8;font-family:Inter,system-ui,sans-serif;color:#0F2340;font-size:14px;line-height:1.45}
+a{color:#0F766E}a:hover{color:#0B5550}
+.wrap{max-width:1360px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.hdr{background:#12305A;color:#fff}
+.hdr-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px}
+.brand small{display:block;font-weight:400;font-size:12px;color:#C9D6E8}
+.tag{font-size:12px;color:#DCE6F2;border:1px solid #4A6690;border-radius:999px;padding:4px 10px}
+.notice{background:#FFF4E0;border-bottom:1px solid #E5BE7E;color:#5C3300}
+.notice-in{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:13px;font-weight:600}
+.main{padding-top:24px;padding-bottom:96px;display:flex;flex-direction:column;gap:20px}
+.card{background:#fff;border:1px solid #D7DDE5;border-radius:10px;padding:20px 22px;box-sizing:border-box}
+.h2{margin:0;font-size:16px;font-weight:700}
+.sub{margin:4px 0 0;font-size:13px;color:#4A5565}
+.help{font-size:12px;color:#4A5565}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.btn-pri{background:#0F766E;border:1px solid #0F766E;color:#fff}
+.btn-ghost{background:#fff;border:1px solid #9AA6B5;color:#12305A}
+.btn[disabled]{background:#E6EAF0;border-color:#C5CDD8;color:#5B6676;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:8px;border:1.5px solid currentColor;border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;font-weight:700;white-space:nowrap;background:#fff}
+.bars{display:inline-flex;gap:2px;align-items:flex-end}
+.bars i{display:block;width:4px;border-radius:1px;background:currentColor;opacity:.22}
+.bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:9px}.bars i:nth-child(3){height:12px}.bars i:nth-child(4){height:15px}
+.bars i.on{opacity:1}
+.b-low{color:#2C5F86}.b-mod{color:#7A5A00}.b-high{color:#A8420C}.b-vh{color:#9B1C1C}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;background:#EEF2F7;border-radius:6px;padding:4px 8px;color:#23395B}
+.state-label{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#4A5565;margin:0 0 8px}
+.pbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.pname{font-size:17px;font-weight:700}
+.pmeta{font-size:12px;color:#4A5565;margin-top:2px}
+.status{display:flex;align-items:flex-start;gap:10px;border-radius:8px;padding:12px 14px;font-size:13px;margin-top:14px}
+.status svg{flex:none;margin-top:1px}
+.st-info{background:#EEF3F8;border:1px solid #B9CBE0;color:#1D3A5F}
+.st-ok{background:#ECF7F5;border:1px solid #9FD3CB;color:#0B4F49}
+.st-err{background:#FBEFEF;border:1px solid #E3B1B1;color:#7A1616}
+.st-warn{background:#FFF4E0;border:1px solid #E5BE7E;color:#5C3300}
+.status strong{display:block;font-size:14px;margin-bottom:2px}
+.linkrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.linkrow input{flex:1 1 260px;min-width:0;height:44px;border:1px solid #9AA6B5;border-radius:8px;padding:0 12px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:#0F2340;background:#fff;box-sizing:border-box}
+.spin{width:16px;height:16px;border:2px solid #B9CBE0;border-top-color:#1D3A5F;border-radius:50%;flex:none;margin-top:2px}
+.ov{display:flex;flex-wrap:wrap;gap:28px;align-items:center}
+.ovscore{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.hz{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(200px,1.5fr) 64px 112px;gap:16px;align-items:center;padding:12px 0;border-top:1px solid #E6EAF0}
+.hzn{font-weight:600}
+.hzc{font-size:12px;color:#4A5565}
+.calc{font-variant-numeric:tabular-nums;font-size:13px}
+.score{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.note{font-size:12px;color:#4A5565;border-left:3px solid #0F766E;padding:2px 0 2px 10px;margin-top:10px}
+.foot{position:fixed;right:16px;bottom:16px;z-index:50;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:#12305A;color:#fff;font:600 13px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(15,35,64,.25)}
+.foot:hover{color:#fff}
+@media (max-width:700px){.wrap{padding:0 16px}.hz{grid-template-columns:1fr auto;gap:4px 12px}.hz .calc{grid-column:1}.hz .score{grid-row:1;grid-column:2}.hz>div:last-child{grid-column:2;justify-self:end}.ovscore{font-size:44px}.pbar .btn{width:100%}.tag{display:none}.card{padding:16px}}
+
+.auth{max-width:440px;margin:8px auto 0;width:100%;box-sizing:border-box}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label,.flabel{font-size:13px;font-weight:600}
+.ctl{height:44px;border:1px solid #9AA6B5;border-radius:8px;padding:0 12px;font:inherit;color:#0F2340;background:#fff;width:100%;box-sizing:border-box}
+.ctl.bad{border-color:#B42318;box-shadow:0 0 0 1px #B42318}
+.err{font-size:12px;color:#B42318;font-weight:600}
+.btn-full{width:100%}
+.btn-danger{background:#B42318;border:1px solid #B42318;color:#fff}
+.btn-dghost{background:#fff;border:1px solid #B42318;color:#9B1C1C}
+.divider{display:flex;align-items:center;gap:10px;color:#4A5565;font-size:12px;margin:16px 0}
+.divider:before,.divider:after{content:"";flex:1;border-top:1px solid #D7DDE5}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;min-height:44px}
+.chk input{width:18px;height:18px;accent-color:#0F766E;margin:2px 0 0;flex:none}
+.box{background:#F6F8FA;border:1px solid #E1E6ED;border-radius:8px;padding:12px 14px;font-size:13px;color:#334155}
+.box ul{margin:6px 0 0;padding-left:18px}.box li{margin-bottom:4px}
+.acct{display:flex;align-items:center;gap:10px;position:relative}
+.avatar{width:36px;height:36px;border-radius:50%;background:#5EEAD4;color:#12305A;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+.menu{position:absolute;right:0;top:48px;background:#fff;color:#0F2340;border:1px solid #D7DDE5;border-radius:10px;box-shadow:0 10px 30px rgba(15,35,64,.18);min-width:230px;z-index:20;padding:6px}
+.menu a,.menu div.mi{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;color:#0F2340;text-decoration:none;font-size:14px}
+.menu a:hover{background:#EEF2F7}
+.menu .who{padding:10px 12px;border-bottom:1px solid #E6EAF0;margin-bottom:4px;font-size:12px;color:#4A5565}
+.menu .who b{display:block;color:#0F2340;font-size:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#4A5565;padding:10px 8px;border-bottom:1px solid #D7DDE5;font-weight:700}
+.tbl td{padding:12px 8px;border-bottom:1px solid #E6EAF0;vertical-align:middle}
+.tbl td.act{white-space:nowrap;text-align:right}
+.mini{min-height:36px;padding:0 10px;font-size:13px}
+.oldtag{display:inline-block;font-size:11px;font-weight:700;color:#5C3300;background:#FFF4E0;border:1px solid #E5BE7E;border-radius:4px;padding:1px 6px;margin-left:6px}
+.pcards{display:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.overlay{position:fixed;inset:0;background:rgba(15,35,64,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
+.dialog{background:#fff;border-radius:12px;max-width:480px;width:100%;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.drop{border:2px dashed #9AA6B5;border-radius:12px;padding:32px 20px;text-align:center;background:#FAFBFC}
+.prog{height:10px;background:#E6EAF0;border-radius:5px;overflow:hidden;margin:8px 0}
+.prog span{display:block;height:100%;background:#0F766E}
+.steps{display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:13px}
+.steps div{display:flex;gap:10px;align-items:center}
+.dot{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.d-done{background:#0F766E;color:#fff}.d-now{border:2px solid #0F766E;color:#0F766E}.d-todo{border:2px solid #C5CDD8;color:#7A8594}
+.src{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.src-m{background:#ECF7F5;color:#0B4F49;border:1px solid #9FD3CB}
+.src-h{background:#EEF2F7;color:#23395B;border:1px solid #C5CDD8}
+.src-x{background:#FFF4E0;color:#5C3300;border:1px solid #E5BE7E}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:20px;align-items:start}
+.a4{width:794px;max-width:100%;background:#fff;box-shadow:0 4px 20px rgba(15,35,64,.15);margin:0 auto 28px;padding:48px 56px;box-sizing:border-box;font-size:12px;position:relative;aspect-ratio:210/297;display:flex;flex-direction:column}
+.a4 h3{font-size:13px;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.05em;color:#12305A}
+.a4 .tbl{font-size:11.5px}.a4 .tbl td,.a4 .tbl th{padding:6px 6px}
+.a4 .disc{background:#FFF4E0;border:1px solid #E5BE7E;color:#5C3300;font-weight:600;padding:8px 10px;border-radius:6px;font-size:11px}
+.a4 .pf{margin-top:auto;border-top:1px solid #D7DDE5;padding-top:8px;display:flex;justify-content:space-between;gap:12px;font-size:10px;color:#4A5565}
+@media (max-width:700px){
+ .tbl.proj{display:none}.pcards{display:flex;flex-direction:column;gap:12px}
+ .mapwrap{grid-template-columns:1fr}
+ .menu{right:-8px}
+ .acctname{display:none}
+ .a4{padding:24px 20px;aspect-ratio:auto}
+ .ifc thead{display:none}.ifc,.ifc tbody,.ifc tr,.ifc td{display:block;width:100%;box-sizing:border-box}.ifc tr{border-bottom:1px solid #D7DDE5;padding:10px 0}.ifc td{border:0;padding:4px 0}.ifc td[style]{min-width:0!important}
+ .a4{overflow-x:auto}.a4 .tbl{min-width:520px}
+}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="wrap hdr-in"><div class="brand"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"></path><path d="M8.5 13.5c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0"></path></svg><div>ClimateShield BIM<small>Early climate-risk screening for federal building projects</small></div></div><div class="acct"><span class="acctname" style="font-size:13px;color:#DCE6F2">Demo User</span><span class="avatar" aria-hidden="true">DU</span>
+<div class="menu" role="menu" aria-label="Account menu" hidden><div class="who"><b>Demo User</b>demo.user@example.gov.my</div>
+<a role="menuitem" href="projects.html">My projects</a><a role="menuitem" href="demo-loaded.html">New screening</a><a role="menuitem" href="account.html">Account and privacy</a><a role="menuitem" href="sign-in.html">Sign out</a></div></div></div></header>
+<div class="notice" role="note"><div class="wrap notice-in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg>Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.</div></div>
+<main class="wrap main">
+<div><h1 style="margin:0;font-size:22px">17 · My projects</h1><p class="sub">Every project the signed-in person has saved, newest first, with its latest result.</p></div>
+<section class="card" aria-labelledby="mp"><div class="toolbar"><div><h2 class="h2" id="mp" style="font-size:20px">My projects</h2><p class="sub">3 projects</p></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="field" style="margin:0"><label for="so">Sort by</label><select id="so" class="ctl" style="width:200px"><option>Last assessed</option><option>Name</option><option>Highest priority</option></select></div><a class="btn btn-pri" href="demo-loaded.html">New screening</a></div></div>
+<table class="tbl proj" style="margin-top:14px"><thead><tr><th>Project</th><th>Overall priority</th><th>Last assessed</th><th>Dataset</th><th><span style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody><tr><td><a href="saved-project.html" style="font-weight:600">Demonstration: District Health Clinic</a><div class="help">Shah Alam · Healthcare facility</div></td><td><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High 64</span></td><td>3 Dec 2026</td><td>0.3.0</td><td class="act"><a class="btn btn-ghost mini" href="saved-project.html">Open</a> <button class="btn btn-ghost mini" type="button" aria-label="More actions for Demonstration: District Health Clinic">⋯</button></td></tr><tr><td><a href="saved-project.html" style="font-weight:600">Putrajaya Admin Annex (fictional)</a><div class="help">Putrajaya · Government office</div></td><td><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High 52</span></td><td>28 Nov 2026</td><td>0.3.0</td><td class="act"><a class="btn btn-ghost mini" href="saved-project.html">Open</a> <button class="btn btn-ghost mini" type="button" aria-label="More actions for Putrajaya Admin Annex (fictional)">⋯</button></td></tr><tr><td><a href="saved-project.html" style="font-weight:600">Kota Bharu School Block B (fictional)</a><div class="help">Kota Bharu · School</div></td><td><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High 72</span></td><td>14 Oct 2026</td><td>0.2.0<span class=oldtag>older</span></td><td class="act"><a class="btn btn-ghost mini" href="saved-project.html">Open</a> <button class="btn btn-ghost mini" type="button" aria-label="More actions for Kota Bharu School Block B (fictional)">⋯</button></td></tr></tbody></table>
+<div class="pcards" style="margin-top:14px"><div class="card" style="padding:14px 16px"><a href="saved-project.html" style="font-weight:700;font-size:15px">Demonstration: District Health Clinic</a><div class="help">Shah Alam · Healthcare facility</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap"><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High 64</span><span class="help">3 Dec 2026 · data 0.3.0</span></div><div style="display:flex;gap:8px;margin-top:10px"><a class="btn btn-ghost mini" style="flex:1" href="saved-project.html">Open</a><button class="btn btn-ghost mini" type="button" aria-label="More actions">⋯</button></div></div><div class="card" style="padding:14px 16px"><a href="saved-project.html" style="font-weight:700;font-size:15px">Putrajaya Admin Annex (fictional)</a><div class="help">Putrajaya · Government office</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap"><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High 52</span><span class="help">28 Nov 2026 · data 0.3.0</span></div><div style="display:flex;gap:8px;margin-top:10px"><a class="btn btn-ghost mini" style="flex:1" href="saved-project.html">Open</a><button class="btn btn-ghost mini" type="button" aria-label="More actions">⋯</button></div></div><div class="card" style="padding:14px 16px"><a href="saved-project.html" style="font-weight:700;font-size:15px">Kota Bharu School Block B (fictional)</a><div class="help">Kota Bharu · School</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap"><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High 72</span><span class="help">14 Oct 2026 · data 0.2.0<span class=oldtag>older</span></span></div><div style="display:flex;gap:8px;margin-top:10px"><a class="btn btn-ghost mini" style="flex:1" href="saved-project.html">Open</a><button class="btn btn-ghost mini" type="button" aria-label="More actions">⋯</button></div></div></div>
+<div style="position:relative;display:flex;justify-content:flex-end"><div class="menu" role="menu" aria-label="More actions" style="position:static;margin-top:10px"><div class="who"><b>Kota Bharu School Block B</b>More actions</div><div class="mi" role="menuitem">Rename</div><div class="mi" role="menuitem">Duplicate</div><a role="menuitem" href="delete-project.html" style="color:#9B1C1C">Delete…</a></div></div>
+</section>
+<p class="note">“older” means the project was assessed with a dataset that is no longer live. Opening it shows the saved results and offers a recalculation (screen 11). The “⋯” menu is shown open for the last row.</p>
+</main>
+
+<a class="foot" href="./">&larr; All screens</a>
+</body>
+</html>

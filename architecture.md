@@ -1012,6 +1012,8 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 | PDF generation | **Decided (3 December 2026):** `@react-pdf/renderer`, run on the server from the stored snapshot. No headless browser. | #18 |
 | Map picker | **Decided (3 December 2026):** a static map of Peninsular Malaysia drawn in the app, with the five locations as pins. No tile service, no API key, works offline; the dropdown stays. | #19 |
 | Password-reset email | **Decided (3 December 2026):** Neon Auth's built-in shared sender in development and preview; Resend as Neon Auth's custom SMTP sender before accounts launch (Neon rate-limits the shared sender and recommends a custom provider for production). | #15 |
+| IFC upload size limit | **Decided (3 December 2026):** 50 MB per file; larger files are rejected with a clear message (mockup screen 22). | #17, #22 |
+| Password minimum | **Decided (3 December 2026):** at least 12 characters (mockup screens 13 and 14). | #15 |
 
 ### 16.4 Not yet placed
 
