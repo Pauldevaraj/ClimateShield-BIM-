@@ -10,7 +10,8 @@ import { ScenarioChart } from "@/components/scenario-chart";
 import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/data";
 import { DEMO_PROJECT } from "@/lib/demo-project";
 import { buildRecommendations, compareInterventions } from "@/lib/recommendations";
-import { assessAcrossHorizons, assessProject, validateProjectInput } from "@/lib/risk-engine";
+import { assessAcrossHorizons, assessProject } from "@/lib/risk-engine";
+import { validateProjectInput } from "@/lib/schema";
 import type { HazardId, ProjectInput } from "@/lib/types";
 
 export const DISCLAIMER =

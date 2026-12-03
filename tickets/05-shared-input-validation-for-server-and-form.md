@@ -15,8 +15,8 @@ One set of validation rules used by both the form and the API, so the server nev
 - `components/project-form.tsx` uses the same schema; messages are unchanged from today.
 
 ## Acceptance criteria
-- [ ] Every message on the Validation errors screen is produced by the shared schema.
-- [ ] Unit tests cover each rule and run against both client and server use.
+- [x] Every message on the Validation errors screen is produced by the shared schema.
+- [x] Unit tests cover each rule and run against both client and server use.
 - [ ] Invalid input to any endpoint returns 422 with per-field errors; nothing is written.
 
 ## Depends on
