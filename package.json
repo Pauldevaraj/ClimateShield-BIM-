@@ -17,7 +17,9 @@
     "db:check": "node scripts/db-check-migrations.mjs",
     "db:import": "tsx scripts/db-import.ts",
     "db:promote": "tsx scripts/db-promote.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "firewall:apply": "node scripts/firewall-apply.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -52,5 +54,10 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.34"
+    }
   }
 }
