@@ -75,7 +75,8 @@ New screens get a mockup and sign-off before they are built (tickets #15–#19).
 | `GET /api/v1/projects` | Signed-in user's own projects only; anonymous projects are never listed | Planned (#16) |
 | Duplicate a project; claim an anonymous project into a new account (by its edit token); delete an account | Project list and accounts | Planned (#16, #15) |
 | IFC upload token, job status, confirm extracted values | Owner-only; another user's job is 404 | Planned (#17) |
-| `/api/v1/jobs/*` | Scheduled retries and deletions, called by the scheduler with a secret; 404 otherwise | Planned (ticket 23) |
+| `GET /api/v1/jobs/retention` | Daily deletion job (anonymous projects after 12 months, deleted accounts' projects), called by Vercel Cron with `CRON_SECRET`; 404 otherwise. Runs once production deploys from `main` (ticket 23) | Built (#15) |
+| Other `/api/v1/jobs/*` | Scheduled retries (IFC jobs), same secret rule | Planned (#17, ticket 23) |
 | `GET /api/v1/assessments/:id/report.pdf` | PDF from the stored snapshot; same read rule as its project | Planned (#18) |
 
 Exact paths for the planned routes are fixed in their tickets, and added here when each ticket lands (§17.9). Every route returns `{ data }` or `{ error: { code, message, fields? } }` (§4.1).
