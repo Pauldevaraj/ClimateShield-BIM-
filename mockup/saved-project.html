@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClimateShield BIM — saved project</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F5F8;font-family:Inter,system-ui,sans-serif;color:#0F2340;font-size:14px;line-height:1.45}
+a{color:#0F766E}a:hover{color:#0B5550}
+.wrap{max-width:1360px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.hdr{background:#12305A;color:#fff}
+.hdr-in{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px}
+.brand small{display:block;font-weight:400;font-size:12px;color:#C9D6E8}
+.tag{font-size:12px;color:#DCE6F2;border:1px solid #4A6690;border-radius:999px;padding:4px 10px}
+.notice{background:#FFF4E0;border-bottom:1px solid #E5BE7E;color:#5C3300}
+.notice-in{display:flex;gap:10px;align-items:center;padding:10px 0;font-size:13px;font-weight:600}
+.main{padding-top:24px;padding-bottom:96px;display:flex;flex-direction:column;gap:20px}
+.card{background:#fff;border:1px solid #D7DDE5;border-radius:10px;padding:20px 22px;box-sizing:border-box}
+.h2{margin:0;font-size:16px;font-weight:700}
+.sub{margin:4px 0 0;font-size:13px;color:#4A5565}
+.help{font-size:12px;color:#4A5565}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.btn-pri{background:#0F766E;border:1px solid #0F766E;color:#fff}
+.btn-ghost{background:#fff;border:1px solid #9AA6B5;color:#12305A}
+.btn[disabled]{background:#E6EAF0;border-color:#C5CDD8;color:#5B6676;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:8px;border:1.5px solid currentColor;border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;font-weight:700;white-space:nowrap;background:#fff}
+.bars{display:inline-flex;gap:2px;align-items:flex-end}
+.bars i{display:block;width:4px;border-radius:1px;background:currentColor;opacity:.22}
+.bars i:nth-child(1){height:6px}.bars i:nth-child(2){height:9px}.bars i:nth-child(3){height:12px}.bars i:nth-child(4){height:15px}
+.bars i.on{opacity:1}
+.b-low{color:#2C5F86}.b-mod{color:#7A5A00}.b-high{color:#A8420C}.b-vh{color:#9B1C1C}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;background:#EEF2F7;border-radius:6px;padding:4px 8px;color:#23395B}
+.state-label{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#4A5565;margin:0 0 8px}
+.pbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.pname{font-size:17px;font-weight:700}
+.pmeta{font-size:12px;color:#4A5565;margin-top:2px}
+.status{display:flex;align-items:flex-start;gap:10px;border-radius:8px;padding:12px 14px;font-size:13px;margin-top:14px}
+.status svg{flex:none;margin-top:1px}
+.st-info{background:#EEF3F8;border:1px solid #B9CBE0;color:#1D3A5F}
+.st-ok{background:#ECF7F5;border:1px solid #9FD3CB;color:#0B4F49}
+.st-err{background:#FBEFEF;border:1px solid #E3B1B1;color:#7A1616}
+.st-warn{background:#FFF4E0;border:1px solid #E5BE7E;color:#5C3300}
+.status strong{display:block;font-size:14px;margin-bottom:2px}
+.linkrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.linkrow input{flex:1 1 260px;min-width:0;height:44px;border:1px solid #9AA6B5;border-radius:8px;padding:0 12px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:#0F2340;background:#fff;box-sizing:border-box}
+.spin{width:16px;height:16px;border:2px solid #B9CBE0;border-top-color:#1D3A5F;border-radius:50%;flex:none;margin-top:2px}
+.ov{display:flex;flex-wrap:wrap;gap:28px;align-items:center}
+.ovscore{font-size:52px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.hz{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(200px,1.5fr) 64px 112px;gap:16px;align-items:center;padding:12px 0;border-top:1px solid #E6EAF0}
+.hzn{font-weight:600}
+.hzc{font-size:12px;color:#4A5565}
+.calc{font-variant-numeric:tabular-nums;font-size:13px}
+.score{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px}
+.note{font-size:12px;color:#4A5565;border-left:3px solid #0F766E;padding:2px 0 2px 10px;margin-top:10px}
+.foot{position:fixed;right:16px;bottom:16px;z-index:50;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:#12305A;color:#fff;font:600 13px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(15,35,64,.25)}
+.foot:hover{color:#fff}
+@media (max-width:700px){.wrap{padding:0 16px}.hz{grid-template-columns:1fr auto;gap:4px 12px}.hz .calc{grid-column:1}.hz .score{grid-row:1;grid-column:2}.hz>div:last-child{grid-column:2;justify-self:end}.ovscore{font-size:44px}.pbar .btn{width:100%}.tag{display:none}.card{padding:16px}}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="wrap hdr-in"><div class="brand"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"></path><path d="M8.5 13.5c1.2-1 2.3-1 3.5 0s2.3 1 3.5 0"></path></svg><div>ClimateShield BIM<small>Early climate-risk screening for federal building projects</small></div></div><span class="tag">Proof of concept · Synthetic data</span></div></header>
+<div class="notice" role="note"><div class="wrap notice-in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg>Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.</div></div>
+<main class="wrap main">
+<div><h1 style="margin:0;font-size:22px">11 · Saved project, reopened</h1><p class="sub">Someone opens a shared project link. They see the stored results, the date, and which dataset produced them.</p></div>
+<section class="card" aria-labelledby="r1">
+<div class="pbar"><div><div class="pname">Demonstration: District Health Clinic</div><div class="pmeta">Saved 3 Dec 2026, 7:42 PM · opened from a shared link · view only</div></div><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>Copy link</button><button class="btn btn-pri" type="button">Make a copy to edit</button></span></div>
+<div class="status st-warn" role="status"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg><div><strong>Assessed with an older dataset</strong>These results were saved with synthetic dataset 0.2.0. The live dataset is now 0.3.0, so a new assessment could give different scores. The saved results below are shown exactly as they were saved.
+<div class="linkrow"><button class="btn btn-ghost" type="button">Recalculate with dataset 0.3.0</button></div>
+<div class="help" style="margin-top:6px;color:#5C3300">Recalculating shows the new scores next to the saved ones. It doesn't change the saved project.</div></div></div></section><div class="two">
+<section class="card" aria-labelledby="ov-t">
+  <div class="ov"><div><div class="help" id="ov-t" style="font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:11px">Overall screening priority</div>
+  <div style="display:flex;align-items:baseline;gap:8px;margin-top:8px"><span class="ovscore b-vh">64</span><span class="help">/ 100</span></div></div>
+  <div style="flex:1 1 220px;display:flex;flex-direction:column;align-items:flex-start;gap:10px"><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High</span><span style="font-size:15px;font-weight:700">Flooding is the highest-priority hazard</span>
+  <div class="chips"><span class="chip">Shah Alam, Selangor</span><span class="chip">Healthcare facility</span><span class="chip">50-year life</span><span class="chip">Horizon 2050</span></div></div></div>
+</section>
+<section class="card" aria-labelledby="hz-t"><h2 class="h2" id="hz-t">Hazard scores <span class="help" style="font-weight:600">· as saved, dataset 0.2.0</span></h2><p class="sub">Score = Severity × Exposure × Vulnerability ÷ 125 × 100. Each input is an ordinal 1–5.</p><div style="margin-top:8px"><div class="hz"><div><div class="hzn">Extreme rainfall</div><div class="hzc">Drainage: Typical</div></div><div class="calc">S 4 × E 4 × V 4 = <b>64</b> / 125</div><div class="score">51</div><div><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High</span></div></div><div class="hz"><div><div class="hzn">Flooding</div><div class="hzc">Floor elevation: At assumed flood level</div></div><div class="calc">S 4 × E 4 × V 5 = <b>80</b> / 125</div><div class="score">64</div><div><span class="badge b-vh"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Very High</span></div></div><div class="hz"><div><div class="hzn">Extreme heat</div><div class="hzc">Thermal envelope: Below typical</div></div><div class="calc">S 4 × E 3 × V 5 = <b>60</b> / 125</div><div class="score">48</div><div><span class="badge b-high"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>High</span></div></div><div class="hz"><div><div class="hzn">Humidity</div><div class="hzc">Moisture resistance: Typical</div></div><div class="calc">S 4 × E 3 × V 4 = <b>48</b> / 125</div><div class="score">38</div><div><span class="badge b-mod"><span class="bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></span>Moderate</span></div></div><div class="hz"><div><div class="hzn">Strong winds</div><div class="hzc">Roof &amp; wind: Typical</div></div><div class="calc">S 2 × E 2 × V 4 = <b>16</b> / 125</div><div class="score">13</div><div><span class="badge b-low"><span class="bars" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span>Low</span></div></div></div></section>
+</div>
+<p class="help" style="margin:0">Form, scenario chart, interventions and assumptions are unchanged from <a href="demo-loaded.html">1 · Demo loaded</a> and are left out here so the saving states are easy to compare.</p>
+<p class="note">If the project was saved with the live dataset, the yellow notice doesn't appear. The person who saved it (the same browser, or later the signed-in owner) sees “Edit” instead of “Make a copy to edit”.</p>
+</main>
+<a class="foot" href="./">&larr; All screens</a>
+</body>
+</html>
