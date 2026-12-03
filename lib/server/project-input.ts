@@ -9,17 +9,26 @@
  *
  *   const rules = await liveVulnerabilityRules();
  *   if (!rules.ok) return rules.response;
- *   const input = await readProjectInput(request, rules.value, (body) => body.input);
+ *   const input = await readProjectInput(request, rules.value, {
+ *     pick: (body) => body.input,
+ *     allowedFields: ["input", "appliedHazards"],
+ *   });
  *   if (!input.ok) return input.response;
- *   // input.value is a valid ProjectInput, checked against the live dataset.
+ *   // input.value is a valid ProjectInput, checked against the live dataset;
+ *   // input.body is the whole (size-checked) JSON body.
+ *
+ * The body goes through `readJsonBody` (ticket 20): at most
+ * MAX_JSON_BODY_BYTES (413), application/json only (415), a JSON object (400),
+ * no unknown top-level fields (400) and no unknown input fields (422).
  */
 import { validateProjectInput } from "@/lib/schema";
 import { apiError } from "@/lib/server/api-response";
+import { readJsonBody, type Checked, type ReadJsonBodyOptions } from "@/lib/server/json-body";
 import { getLiveDataset, type DatasetDb, type LoadedDataset } from "@/lib/server/datasets";
 import { getDb } from "@/lib/server/db";
 import type { ProjectInput, VulnerabilityRules } from "@/lib/types";
 
-export type Checked<T> = { ok: true; value: T } | { ok: false; response: Response };
+export type { Checked };
 
 export const VALIDATION_FAILED_MESSAGE = "Some fields need attention.";
 
@@ -28,27 +37,32 @@ export function validationFailed(fields: Record<string, string>): Response {
   return apiError(422, "validation_failed", VALIDATION_FAILED_MESSAGE, fields);
 }
 
+export interface ReadProjectInputOptions extends ReadJsonBodyOptions {
+  /** Selects the input from the body (default: the whole body). */
+  pick?: (body: Record<string, unknown>) => unknown;
+}
+
+export type ProjectInputRead =
+  | { ok: true; value: ProjectInput; body: Record<string, unknown> }
+  | { ok: false; response: Response };
+
 /**
- * Parses the JSON body and validates the project input in it against
- * `rules`. `pick` selects the input from the body (default: the whole body).
- * 400 if the body is not JSON; 422 with per-field errors if the input is invalid.
+ * Reads the JSON body (size-limited, see `readJsonBody`) and validates the
+ * project input in it against `rules`, rejecting unknown fields.
+ * 413/415/400 for a body that is too large, not JSON or not an object;
+ * 422 with per-field errors if the input is invalid.
  */
 export async function readProjectInput(
   request: Request,
   rules: VulnerabilityRules,
-  pick: (body: Record<string, unknown>) => unknown = (body) => body,
-): Promise<Checked<ProjectInput>> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return { ok: false, response: apiError(400, "bad_request", "The request body must be JSON.") };
-  }
-  const raw = typeof body === "object" && body !== null && !Array.isArray(body) ? pick(body as Record<string, unknown>) : body;
+  { pick = (body) => body, ...bodyOptions }: ReadProjectInputOptions = {},
+): Promise<ProjectInputRead> {
+  const body = await readJsonBody(request, bodyOptions);
+  if (!body.ok) return body;
 
-  const result = validateProjectInput(raw, rules);
+  const result = validateProjectInput(pick(body.value), rules, { unknownFields: "reject" });
   if (!result.ok) return { ok: false, response: validationFailed(result.errors as Record<string, string>) };
-  return { ok: true, value: result.value };
+  return { ok: true, value: result.value, body: body.value };
 }
 
 /**

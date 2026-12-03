@@ -1,14 +1,9 @@
 import { ArrowRight } from "lucide-react";
 import { RiskBadge } from "@/components/risk-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  characteristicDefinition,
-  climateDataset,
-  hazardLabel,
-  optionLabel,
-  vulnerabilityRules,
-} from "@/lib/data";
+import { useReferenceData } from "@/components/reference-data-provider";
 import type { InterventionScenario } from "@/lib/recommendations";
+import type { ReferenceData, ReferenceLabels } from "@/lib/reference-data";
 import type { Assessment, HazardId, HazardResult, Recommendation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +16,12 @@ interface RecommendationsProps {
 }
 
 /** Plain-English reason an intervention is not offered. */
-function blockedMessage(r: Recommendation, buildingType: string): string {
+function blockedMessage(
+  r: Recommendation,
+  buildingType: string,
+  vulnerabilityRules: ReferenceData["vulnerability"],
+  optionLabel: ReferenceLabels["optionLabel"],
+): string {
   if (r.blockedReason === "criticality-cap") {
     const bt = vulnerabilityRules.buildingTypes.find((b) => b.id === buildingType);
     const label = bt?.label.toLowerCase() ?? "this building type";
@@ -49,6 +49,12 @@ function ScoreCell({ result }: { result: HazardResult }) {
 }
 
 function BeforeAfter({ scenario }: { scenario: InterventionScenario }) {
+  const {
+    data: { climate: climateDataset },
+    hazardLabel,
+    characteristicDefinition,
+    optionLabel,
+  } = useReferenceData();
   const { before, after, comparisons, changes } = scenario;
   const location =
     climateDataset.locations.find((l) => l.id === before.input.location)?.name ?? before.input.location;
@@ -160,6 +166,12 @@ function BeforeAfter({ scenario }: { scenario: InterventionScenario }) {
 }
 
 export function Recommendations({ recommendations, assessment, scenario, applied, onToggle }: RecommendationsProps) {
+  const {
+    data: { vulnerability: vulnerabilityRules },
+    hazardLabel,
+    characteristicDefinition,
+    optionLabel,
+  } = useReferenceData();
   const unranked = assessment.hazards.filter((h) => h.status === "unavailable");
 
   return (
@@ -213,13 +225,13 @@ export function Recommendations({ recommendations, assessment, scenario, applied
                       </>
                     ) : (
                       r.blockedReason === "best-category" && (
-                        <span className="text-muted-foreground">{blockedMessage(r, assessment.input.buildingType)}</span>
+                        <span className="text-muted-foreground">{blockedMessage(r, assessment.input.buildingType, vulnerabilityRules, optionLabel)}</span>
                       )
                     )}
                   </p>
                   {!r.canImprove && r.blockedReason !== "best-category" && (
                     <p id={`${checkboxId}-reason`} className="mt-1 text-sm text-muted-foreground">
-                      {blockedMessage(r, assessment.input.buildingType)}
+                      {blockedMessage(r, assessment.input.buildingType, vulnerabilityRules, optionLabel)}
                     </p>
                   )}
                   <p className="mt-1 text-xs text-muted-foreground">{r.rule.description}</p>

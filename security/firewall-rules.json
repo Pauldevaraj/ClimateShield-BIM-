@@ -1,0 +1,38 @@
+{
+  "$comment": "Vercel Firewall custom rules for the API (ticket 20, architecture §16.3). Applied with `npm run firewall:apply`; see docs/security.md. Rules are matched by name: changing a rule here and re-applying updates it in place.",
+  "rules": [
+    {
+      "name": "api-v1-writes-per-ip",
+      "description": "Writes to /api/v1 (saving, editing, deleting): 10 per minute per IP, then 429.",
+      "active": true,
+      "conditionGroup": [
+        {
+          "conditions": [
+            { "type": "path", "op": "pre", "value": "/api/v1/" },
+            { "type": "method", "op": "inc", "value": ["POST", "PUT", "PATCH", "DELETE"] }
+          ]
+        }
+      ],
+      "action": {
+        "mitigate": {
+          "action": "rate_limit",
+          "rateLimit": { "algo": "fixed_window", "window": 60, "limit": 10, "keys": ["ip"], "action": "rate_limit" },
+          "actionDuration": null
+        }
+      }
+    },
+    {
+      "name": "api-v1-reads-per-ip",
+      "description": "All /api/v1 requests (reference data, health, project reads): 120 per minute per IP, then 429.",
+      "active": true,
+      "conditionGroup": [{ "conditions": [{ "type": "path", "op": "pre", "value": "/api/v1/" }] }],
+      "action": {
+        "mitigate": {
+          "action": "rate_limit",
+          "rateLimit": { "algo": "fixed_window", "window": 60, "limit": 120, "keys": ["ip"], "action": "rate_limit" },
+          "actionDuration": null
+        }
+      }
+    }
+  ]
+}

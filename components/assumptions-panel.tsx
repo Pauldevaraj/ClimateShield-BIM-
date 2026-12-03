@@ -1,9 +1,23 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { climateDataset, vulnerabilityRules } from "@/lib/data";
+import { useReferenceData, type ReferenceDataStatus } from "@/components/reference-data-provider";
 
-/** Reads disclosure text straight from the JSON datasets so wording and data cannot drift apart. */
+const SOURCE_TEXT: Record<ReferenceDataStatus, string> = {
+  bundled: "copy bundled with the app",
+  live: "live",
+  offline: "copy bundled with the app; live reference data could not be loaded",
+};
+
+/**
+ * Reads disclosure text straight from the reference data (the live dataset
+ * version, or the bundled copy offline) so wording and data cannot drift apart.
+ */
 export function AssumptionsPanel() {
-  const { meta } = climateDataset;
+  const {
+    data: { version, climate, vulnerability },
+    status,
+  } = useReferenceData();
+  const { meta } = climate;
+  const bands = climate.riskBands.bands.map((b) => `${b.label} ${b.min}–${b.max}`).join(", ");
   return (
     <Card>
       <CardHeader>
@@ -12,12 +26,12 @@ export function AssumptionsPanel() {
       <CardContent className="grid gap-4 text-sm text-slate-700">
         <p>{meta.disclaimer}</p>
         <ul className="grid list-disc gap-1.5 pl-5">
-          {[...meta.assumptions, ...vulnerabilityRules.assumptions].map((a) => (
+          {[...meta.assumptions, ...vulnerability.assumptions].map((a) => (
             <li key={a}>{a}</li>
           ))}
           <li>
-            Risk bands (Low 0–20, Moderate 21–40, High 41–60, Very High 61–100) and the highest-score
-            aggregation are provisional defaults requiring stakeholder review and technical validation.
+            Risk bands ({bands}) and the highest-score aggregation are provisional defaults requiring stakeholder
+            review and technical validation.
           </li>
         </ul>
         <div>
@@ -31,6 +45,9 @@ export function AssumptionsPanel() {
             ))}
           </ul>
         </div>
+        <p className="text-xs text-muted-foreground" data-testid="dataset-version" aria-live="polite">
+          Dataset version {version} ({SOURCE_TEXT[status]}).
+        </p>
       </CardContent>
     </Card>
   );
