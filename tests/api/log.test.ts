@@ -72,9 +72,9 @@ describe("describeError", () => {
 describe("request ids", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("uses x-vercel-id when it is safe, otherwise a new UUID", () => {
-    const vercel = new Request("http://x", { headers: { "x-vercel-id": "sin1::abc-123" } });
-    expect(requestIdFor(vercel)).toBe("sin1::abc-123");
+  it("uses the request id Vercel logs show (last part of x-vercel-id) when it is safe, otherwise a new UUID", () => {
+    const vercel = new Request("http://x", { headers: { "x-vercel-id": "iad1:iad1::kk552-1796276139334-bff90acf088b" } });
+    expect(requestIdFor(vercel)).toBe("kk552-1796276139334-bff90acf088b");
     const unsafe = new Request("http://x", { headers: { "x-vercel-id": "<script>" } });
     expect(requestIdFor(unsafe)).toMatch(/^[0-9a-f-]{36}$/);
     expect(requestIdFor()).toMatch(/^[0-9a-f-]{36}$/);

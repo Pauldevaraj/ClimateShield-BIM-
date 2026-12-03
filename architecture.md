@@ -807,7 +807,7 @@ flowchart LR
   1. App: promote the previous Vercel deployment (safe because of expand/contract).
   2. Data: promote the previous dataset version (`npm run db:promote`).
   3. Database: point-in-time restore, last resort.
-- **Monitoring:** Vercel's built-in logs and observability, with no third-party service. Structured JSON server logs with a request id (`X-Request-Id`, Vercel's `x-vercel-id`) and personal data scrubbed (`lib/server/log.ts`); browser errors reported to `POST /api/v1/client-errors`, which logs them; a GitHub Actions check of `/api/v1/health` every 15 minutes that opens an `incident` issue when the API is down and closes it when it recovers. A 5xx/429 spike alert is still to do (needs a Vercel API token, and ticket 20 for 429s) (#23).
+- **Monitoring:** Vercel's built-in logs and observability, with no third-party service. Structured JSON server logs with a request id (`X-Request-Id`, the id Vercel's logs show) and personal data scrubbed (`lib/server/log.ts`); browser errors reported to `POST /api/v1/client-errors`, which logs them; a GitHub Actions check of `/api/v1/health` every 15 minutes that opens an `incident` issue when the API is down and closes it when it recovers. A 5xx/429 spike alert is still to do (needs a Vercel API token, and ticket 20 for 429s) (#23).
 - **Security baseline:** same-origin only, Content-Security-Policy, HSTS and related headers, rate and body-size limits, no stack traces in errors, dependency audit and secret scanning in CI (#22).
 
 ---

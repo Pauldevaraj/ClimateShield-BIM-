@@ -36,9 +36,9 @@ describe("GET /api/v1/diagnostics/error (forced error for the monitoring check)"
     async (appEnv) => {
       const res = await call(appEnv);
       expect(res.status).toBe(500);
-      expect(res.headers.get("x-request-id")).toBe("sin1::diag-1");
+      expect(res.headers.get("x-request-id")).toBe("diag-1");
       const error = lines.find((l) => l.msg === "api unhandled error");
-      expect(error).toMatchObject({ level: "error", requestId: "sin1::diag-1", errorName: "ForcedDiagnosticError" });
+      expect(error).toMatchObject({ level: "error", requestId: "diag-1", errorName: "ForcedDiagnosticError" });
       expect(String(error?.error)).toContain("<email> <ip>");
       const all = JSON.stringify(lines);
       expect(all).not.toContain("jane.doe@example.com");

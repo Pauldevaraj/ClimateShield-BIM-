@@ -26,13 +26,13 @@ describe("withErrorHandling: request ids and structured logs", () => {
     });
     const res = await handler(request);
     expect(res.status).toBe(200);
-    expect(res.headers.get("x-request-id")).toBe("sin1::req-1");
+    expect(res.headers.get("x-request-id")).toBe("req-1");
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
       level: "info",
       msg: "api request",
-      requestId: "sin1::req-1",
+      requestId: "req-1",
       method: "GET",
       path: "/api/v1/thing",
       status: 200,

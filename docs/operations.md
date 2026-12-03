@@ -104,7 +104,7 @@ The rollback is rehearsed once on a preview (acceptance criterion of ticket 21) 
 
 - Every API request writes one JSON line: `level`, `msg` (`api request`), `requestId`, `method`, `path` (no query string), `status`, `durationMs`.
 - Unhandled errors write `api unhandled error` with the same `requestId`, the error name, the first line of each message in the cause chain and the top 5 stack frames.
-- The request id is Vercel's `x-vercel-id` and is returned to the browser as **`X-Request-Id`**. Search for it in Vercel → project → **Logs**.
+- The request id is the id Vercel's own logs use for the request (the last part of `x-vercel-id`, e.g. `kk552-1796276139334-bff90acf088b`) and is returned to the browser as **`X-Request-Id`**. Paste it into Vercel → project → **Logs** search.
 - Personal data stays out: request bodies, query strings, headers and IP addresses are never logged, and every logged string is scrubbed of e-mail addresses, IP addresses, connection strings, bearer tokens and secret-looking query parameters (`lib/server/log.ts`, tested in `tests/api/log.test.ts`).
 - Retention: on the Hobby plan Vercel keeps runtime logs for about **1 hour**, and log drains need a paid plan. Logs are for spotting and diagnosing problems as they happen, not a long-term record.
 

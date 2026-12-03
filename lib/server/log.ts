@@ -105,13 +105,14 @@ export function log(level: LogLevel, msg: string, fields?: LogFields): void {
 }
 
 /**
- * The request id for a request: Vercel's own `x-vercel-id` when present (it is
- * also what the Vercel dashboard and runtime logs show), otherwise a new UUID.
- * Only characters safe for a header and a log are kept.
+ * The request id for a request: the id Vercel's runtime logs show for it (the
+ * last part of `x-vercel-id`, e.g. "kk552-1796276139334-bff90acf088b"), so it can
+ * be pasted straight into the Logs search. Otherwise a new UUID. Only
+ * characters safe for a header and a log are kept.
  */
 export function requestIdFor(request?: Pick<Request, "headers"> | null): string {
-  const fromVercel = request?.headers?.get("x-vercel-id")?.trim();
-  if (fromVercel && /^[A-Za-z0-9:._-]{1,128}$/.test(fromVercel)) return fromVercel;
+  const fromVercel = request?.headers?.get("x-vercel-id")?.trim().split("::").pop();
+  if (fromVercel && /^[A-Za-z0-9._-]{1,128}$/.test(fromVercel)) return fromVercel;
   return crypto.randomUUID();
 }
 
