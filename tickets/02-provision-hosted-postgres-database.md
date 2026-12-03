@@ -20,10 +20,11 @@ Create the hosted Postgres database the backend will use, with separate developm
 
 ## Acceptance criteria
 - [ ] Production and development databases exist and are reachable from local dev and a Vercel preview.
-- [ ] No credentials appear in the repository or CI logs.
-- [ ] `GET /api/v1/health` reports database connectivity.
-- [ ] README explains how a developer gets a development database connection.
-- [ ] Restore from backup has been tried once on development and the steps are written down.
+  - *Checked 3 Dec 2026: both branches exist; the Vercel preview reaches `development` (health 200, database ok). Not yet shown: a local `npm run dev` against `development`, and any deployment reaching `production` (not wired to Vercel until the backend ships).*
+- [x] No credentials appear in the repository or CI logs.
+- [x] `GET /api/v1/health` reports database connectivity.
+- [x] README explains how a developer gets a development database connection.
+- [x] Restore from backup has been tried once on development and the steps are written down.
 
 ## Depends on
 #3
