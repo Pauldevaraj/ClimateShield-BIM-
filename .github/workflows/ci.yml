@@ -35,28 +35,39 @@ jobs:
   migrations:
     runs-on: ubuntu-latest
     needs: check
+    # The Neon API key is given only to the steps that create and delete the
+    # throwaway branch, never to npm ci, migrations or tests, so code in a PR
+    # cannot read it.
     env:
-      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
       NEON_API: https://console.neon.tech/api/v2
     steps:
-      - name: Skip without Neon credentials
-        if: env.NEON_API_KEY == '' || env.NEON_PROJECT_ID == ''
-        run: echo "::notice::NEON_API_KEY or NEON_PROJECT_ID is not set; skipping the database migration test. See docs/database.md."
+      - name: Check for Neon credentials
+        id: neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          if [ -n "$NEON_API_KEY" ] && [ -n "$NEON_PROJECT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::NEON_API_KEY or NEON_PROJECT_ID is not set; skipping the database migration test. See docs/database.md."
+          fi
 
       - uses: actions/checkout@v4
-        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+        if: steps.neon.outputs.enabled == 'true'
       - uses: actions/setup-node@v4
-        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+        if: steps.neon.outputs.enabled == 'true'
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
-        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+        if: steps.neon.outputs.enabled == 'true'
 
       - name: Create throwaway database branch
         id: branch
-        if: env.NEON_API_KEY != '' && env.NEON_PROJECT_ID != ''
+        if: steps.neon.outputs.enabled == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           set -euo pipefail
           name="ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -68,15 +79,21 @@ jobs:
             -H "Authorization: Bearer $NEON_API_KEY" -H "Content-Type: application/json" \
             -d "$body" | jq -r '.branch.id')
           echo "id=$id" >> "$GITHUB_OUTPUT"
-          uri=$(curl -sSf -G "$NEON_API/projects/$NEON_PROJECT_ID/connection_uri" \
-            -H "Authorization: Bearer $NEON_API_KEY" \
-            --data-urlencode "branch_id=$id" \
-            --data-urlencode "database_name=neondb" \
-            --data-urlencode "role_name=neondb_owner" | jq -r '.uri')
-          echo "::add-mask::$uri"
+          uri() {
+            curl -sSf -G "$NEON_API/projects/$NEON_PROJECT_ID/connection_uri" \
+              -H "Authorization: Bearer $NEON_API_KEY" \
+              --data-urlencode "branch_id=$id" --data-urlencode "database_name=neondb" \
+              --data-urlencode "role_name=$1" | jq -r '.uri'
+          }
+          owner=$(uri neondb_owner); echo "::add-mask::$owner"
+          app=$(uri climateshield_app); echo "::add-mask::$app"
+          # Owner: migrations, and the tests/db fixtures (they insert into
+          # neon_auth, which the app role may only read). App role: everything
+          # the app itself runs, so a missing grant fails here, not in production.
           {
-            echo "DATABASE_MIGRATION_URL=$uri"
-            echo "TEST_DATABASE_URL=$uri"
+            echo "DATABASE_MIGRATION_URL=$owner"
+            echo "TEST_DATABASE_URL=$owner"
+            echo "APP_DATABASE_URL=$app"
           } >> "$GITHUB_ENV"
           echo "Created branch $name ($id)"
 
@@ -92,27 +109,29 @@ jobs:
         if: steps.branch.outputs.id != ''
         run: npx vitest run tests/db
 
-      # The real scripts end to end: import, re-import (must be a no-op), promote.
+      # The real scripts end to end, as the app role: import, re-import (must be a no-op), promote.
       - name: Import, re-import and promote the datasets
         if: steps.branch.outputs.id != ''
         env:
           PROMOTED_BY: ci
         run: |
           set -euo pipefail
-          export DATABASE_URL="$TEST_DATABASE_URL"
+          export DATABASE_URL="$APP_DATABASE_URL"
           npm run db:import
           npm run db:import | tee reimport.log
           grep -q "^Unchanged:" reimport.log
           version=$(jq -r .meta.version data/climate-scenarios.json)
           npm run db:promote -- "$version"
 
-      # The real route handlers against this branch, now that a dataset is live (ticket 06).
+      # The real route handlers against this branch, as the app role, now that a dataset is live (ticket 06).
       - name: API integration tests
         if: steps.branch.outputs.id != ''
-        run: npx vitest run tests/api/api.db.test.ts
+        run: TEST_DATABASE_URL="$APP_DATABASE_URL" npx vitest run tests/api/api.db.test.ts
 
       - name: Delete throwaway database branch
         if: always() && steps.branch.outputs.id != ''
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           curl -sSf -X DELETE "$NEON_API/projects/$NEON_PROJECT_ID/branches/${{ steps.branch.outputs.id }}" \
             -H "Authorization: Bearer $NEON_API_KEY" -o /dev/null

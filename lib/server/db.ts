@@ -40,14 +40,16 @@ export const DATABASE_HEALTH_TIMEOUT_MS = 10_000;
  * callers; the reason is logged server-side only.
  */
 export async function checkDatabase(
-  db: Pick<Database, "execute"> = getDb(),
+  db?: Pick<Database, "execute">,
   timeoutMs = DATABASE_HEALTH_TIMEOUT_MS,
 ): Promise<DatabaseHealth> {
   const started = performance.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    // Inside the try: a bad DATABASE_URL must report "unreachable", not throw.
+    const client = db ?? getDb();
     await Promise.race([
-      db.execute(sql`select 1`),
+      client.execute(sql`select 1`),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs} ms`)), timeoutMs);
       }),

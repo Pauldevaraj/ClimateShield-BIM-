@@ -20,7 +20,6 @@ Hosted Postgres for the post-MVP backend (ticket 02, issue #4). Decisions: [`arc
 | --- | --- | --- |
 | `production` (default) | `br-curly-voice-bi944syg` | Production, once the backend ships. Not wired to Vercel yet; the demo does not use a database. |
 | `development` | `br-rough-mode-bit748w5` | Local development and Vercel previews. |
-| `ci-ticket-03-migration-test` | `br-morning-poetry-biue0qv1` | Throwaway branch used to test ticket 03's migration and constraints. Expires on its own at 14:00 UTC on 2 December 2026. |
 | `development-before-restore-drill` | `br-rough-silence-bi8txu5v` | Kept by the restore drill below (the pre-restore state of `development`). It is now `development`'s parent, so leave it unless you reset `development` first. |
 
 **Per-preview branches.** Each Vercel preview should get its own branch, `preview/<git branch>`, created from `development`. That needs the Neon integration installed on the Vercel project (a dashboard step, see [Setup still to do](#setup-still-to-do)). Until then every preview shares `development` through the Preview `DATABASE_URL`. Either way the preview's Vercel build migrates the branch it uses before going live (ticket 21; only the `main` preview may migrate the shared `development` branch). See [`docs/operations.md`](./operations.md#deploying).
@@ -146,6 +145,6 @@ Neon keeps 6 hours of history on the current plan. That is accepted for now; **r
 
 These need the project owner's dashboards and cannot be done from the repository:
 
-1. **Neon API key for CI.** Create an API key in the Neon console. In GitHub (Settings → Secrets and variables → Actions), add it as the secret `NEON_API_KEY` and add the variable `NEON_PROJECT_ID` = `cold-pond-62414664`. Ticket 06 uses them to create and delete throwaway test branches.
+1. **Neon API key for CI.** Create an API key in the Neon console. In GitHub (Settings → Secrets and variables → Actions), add it as the secret `NEON_API_KEY` and add the variable `NEON_PROJECT_ID` = `cold-pond-62414664`. CI uses them to create and delete throwaway test branches; only those two steps see the key. Use a key that is only for CI (not a personal key) so it can be revoked on its own.
 2. **Per-preview database branches.** Install the Neon integration on the Vercel project `climateshield-bim-mockups` (Vercel → Integrations → Neon), link project `cold-pond-62414664`, create preview branches from `development`, connect as `climateshield_app`, and enable deleting a branch when its Git branch is deleted (the free plan allows 10 branches). It then sets `DATABASE_URL` per preview.
 3. **Production in Vercel.** `DATABASE_URL` is set for Preview and Development only. Add the `production` branch's `climateshield_app` URL to the Production environment when the backend is ready to ship from `main`. The demo on `demo` does not read it.

@@ -17,6 +17,17 @@ describe("checkDatabase", () => {
     log.mockRestore();
   });
 
+  it("reports unreachable, without throwing, when DATABASE_URL is missing", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("DATABASE_URL", "");
+    try {
+      expect((await checkDatabase()).status).toBe("unreachable");
+    } finally {
+      vi.unstubAllEnvs();
+      log.mockRestore();
+    }
+  });
+
   it("reports unreachable when the database does not answer in time", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const db = { execute: vi.fn(() => new Promise(() => {})) };
