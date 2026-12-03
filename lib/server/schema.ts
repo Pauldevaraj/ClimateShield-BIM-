@@ -40,14 +40,12 @@ import {
   HORIZONS,
   LOCATION_IDS,
   RISK_BAND_IDS,
-  type Assessment,
   type BuildingCharacteristics,
-  type HazardId,
-  type ProjectInput,
   type ValidationSource,
 } from "@/lib/types";
-import type { assessAcrossHorizons } from "@/lib/risk-engine";
-import type { compareInterventions } from "@/lib/recommendations";
+import type { InputSnapshot, ResultSnapshot } from "@/lib/snapshot";
+
+export type { InputSnapshot, ResultSnapshot };
 
 // ---------------------------------------------------------------------------
 // Enumerations (from lib/types.ts)
@@ -423,18 +421,6 @@ export const projects = pgTable(
     index("projects_owner_id_idx").on(t.ownerId).where(sql`${t.ownerId} is not null`),
   ],
 );
-
-/** Everything the screens show for a saved project, so it never needs recalculating. */
-export interface ResultSnapshot {
-  assessment: Assessment;
-  scenarioSweep: ReturnType<typeof assessAcrossHorizons>;
-  interventionComparison: ReturnType<typeof compareInterventions>;
-}
-
-export interface InputSnapshot {
-  input: ProjectInput;
-  appliedHazards: HazardId[];
-}
 
 /** One row per save: the input and the result the server calculated with one dataset version. */
 export const assessments = pgTable(

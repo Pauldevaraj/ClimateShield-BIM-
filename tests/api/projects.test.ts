@@ -1,0 +1,242 @@
+// Saving and reopening projects (ticket 07): the routes, with the database
+// replaced by an in-memory store. The real queries run in tests/api/api.db.test.ts.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/data";
+import { DEMO_PROJECT } from "@/lib/demo-project";
+import { calculateSnapshot, type InputSnapshot } from "@/lib/snapshot";
+import { ENDPOINTS } from "@/lib/server/api-contract";
+import type { LoadedDataset } from "@/lib/server/datasets";
+import type { StoredProject } from "@/lib/server/projects";
+import { hashEditToken } from "@/lib/server/project-access";
+
+const DB = "postgresql://climateshield_app:pw@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb";
+const LIVE: LoadedDataset = {
+  id: "dataset-live",
+  version: climateDataset.meta.version,
+  checksum: "c".repeat(64),
+  isLive: true,
+  importedAt: new Date("2026-12-02T00:00:00Z"),
+  promotedAt: new Date("2026-12-02T00:00:00Z"),
+  data: { climate: climateDataset, vulnerability: vulnerabilityRules, interventions: interventionRules },
+};
+
+const store = new Map<string, StoredProject & { tokenHash: string }>();
+let live: LoadedDataset | null = LIVE;
+let nextId = 0;
+
+const contract = (method: string, path: string) => ENDPOINTS.find((e) => e.method === method && e.path === path)!.responses;
+
+function stored(id: string, snapshot: InputSnapshot, dataset: LoadedDataset, tokenHash: string) {
+  const now = new Date();
+  return {
+    project: {
+      id,
+      name: snapshot.input.projectName,
+      location: snapshot.input.location,
+      buildingType: snapshot.input.buildingType,
+      designLifespan: snapshot.input.designLifespan,
+      horizon: snapshot.input.horizon,
+      characteristics: snapshot.input.characteristics,
+      appliedHazards: snapshot.appliedHazards,
+      ownerId: null,
+      editTokenHash: tokenHash,
+      createdAt: store.get(id)?.project.createdAt ?? now,
+      updatedAt: now,
+    },
+    savedAt: now,
+    datasetVersion: dataset.version,
+    inputSnapshot: structuredClone(snapshot),
+    resultSnapshot: calculateSnapshot(snapshot.input, snapshot.appliedHazards, dataset.data),
+    tokenHash,
+  };
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.stubEnv("APP_ENV", "test");
+  vi.stubEnv("DATABASE_URL", DB);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  store.clear();
+  live = LIVE;
+  vi.doMock("@/lib/server/db", () => ({ getDb: () => ({}) }));
+  vi.doMock("@/lib/server/datasets", () => ({
+    getLiveDataset: async () => live,
+    getLiveVersionInfo: async () => live,
+    findDatasetVersion: async (_db: unknown, v: string) => (v === LIVE.version ? LIVE : null),
+    loadDatasetVersion: async () => LIVE,
+  }));
+  vi.doMock("@/lib/server/projects", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/server/projects")>("@/lib/server/projects");
+    const { createEditToken } = await vi.importActual<typeof import("@/lib/server/project-access")>(
+      "@/lib/server/project-access",
+    );
+    return {
+      toSavedProject: actual.toSavedProject,
+      createProject: vi.fn(async (_db: unknown, snapshot: InputSnapshot, dataset: LoadedDataset) => {
+        const id = `00000000-0000-4000-8000-${String(++nextId).padStart(12, "0")}`;
+        const { token, hash } = createEditToken();
+        store.set(id, stored(id, snapshot, dataset, hash));
+        return { id, editToken: token };
+      }),
+      updateProject: vi.fn(async (_db: unknown, id: string, snapshot: InputSnapshot, dataset: LoadedDataset) => {
+        store.set(id, stored(id, snapshot, dataset, store.get(id)!.tokenHash));
+      }),
+      findProject: vi.fn(async (_db: unknown, id: string) => store.get(id) ?? null),
+      deleteProject: vi.fn(async (_db: unknown, id: string) => void store.delete(id)),
+    };
+  });
+});
+
+afterEach(() => {
+  vi.doUnmock("@/lib/server/db");
+  vi.doUnmock("@/lib/server/datasets");
+  vi.doUnmock("@/lib/server/projects");
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+async function routes() {
+  const collection = await import("@/app/api/v1/projects/route");
+  const item = await import("@/app/api/v1/projects/[id]/route");
+  const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+  const json = (method: string, url: string, body: unknown, headers: Record<string, string> = {}) =>
+    new Request(`http://localhost${url}`, {
+      method,
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    });
+  return {
+    post: (body: unknown) => collection.POST(json("POST", "/api/v1/projects", body)),
+    get: (id: string) => item.GET(new Request(`http://localhost/api/v1/projects/${id}`), ctx(id)),
+    put: (id: string, body: unknown, token?: string) =>
+      item.PUT(json("PUT", `/api/v1/projects/${id}`, body, token ? { authorization: `Bearer ${token}` } : {}), ctx(id)),
+    del: (id: string, token?: string) =>
+      item.DELETE(
+        new Request(`http://localhost/api/v1/projects/${id}`, {
+          method: "DELETE",
+          headers: token ? { authorization: `Bearer ${token}` } : {},
+        }),
+        ctx(id),
+      ),
+  };
+}
+
+const SAVE = { input: DEMO_PROJECT, appliedHazards: ["flooding", "extreme-heat"] };
+
+describe("POST /api/v1/projects", () => {
+  it("saves, returns 201 with an edit token, and stores only the token's hash", async () => {
+    const api = await routes();
+    const res = await api.post(SAVE);
+    expect(res.status).toBe(201);
+    const body = await res.clone().json();
+    expect(contract("POST", "/api/v1/projects")[201].body!.safeParse(body).success).toBe(true);
+    expect(res.headers.get("location")).toBe(`/api/v1/projects/${body.data.id}`);
+    const row = store.get(body.data.id)!;
+    expect(row.project.editTokenHash).toBe(hashEditToken(body.data.editToken));
+    expect(JSON.stringify(row)).not.toContain(body.data.editToken);
+  });
+
+  it("stores exactly the result the browser shows for the same input and interventions", async () => {
+    const api = await routes();
+    const { data } = await (await api.post(SAVE)).json();
+    const browser = calculateSnapshot(DEMO_PROJECT, ["flooding", "extreme-heat"], LIVE.data);
+    expect(data.result).toEqual(JSON.parse(JSON.stringify(browser)));
+    expect(data.appliedHazards).toEqual(["flooding", "extreme-heat"]);
+    expect(data.datasetVersion).toBe(LIVE.version);
+    expect(data.disclaimer).toBe(climateDataset.meta.disclaimer);
+  });
+
+  it("422 with the form's messages for invalid input, and nothing is written", async () => {
+    const api = await routes();
+    const res = await api.post({ input: { ...DEMO_PROJECT, projectName: "  " }, appliedHazards: [] });
+    expect(res.status).toBe(422);
+    const body = await res.json();
+    expect(body.error.fields.projectName).toBeTruthy();
+    expect(store.size).toBe(0);
+  });
+
+  it.each([
+    ["an unknown hazard", ["tsunami"]],
+    ["a repeated hazard", ["flooding", "flooding"]],
+    ["not a list", "flooding"],
+  ])("422 for applied interventions with %s", async (_name, appliedHazards) => {
+    const api = await routes();
+    const res = await api.post({ input: DEMO_PROJECT, appliedHazards });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.fields).toHaveProperty("appliedHazards");
+    expect(store.size).toBe(0);
+  });
+
+  it("400 for unknown top-level fields (e.g. trying to set an owner)", async () => {
+    const api = await routes();
+    const res = await api.post({ ...SAVE, ownerId: "someone" });
+    expect(res.status).toBe(400);
+    expect(store.size).toBe(0);
+  });
+
+  it("503 when no dataset version is live", async () => {
+    live = null;
+    const api = await routes();
+    const res = await api.post(SAVE);
+    expect(res.status).toBe(503);
+    expect(store.size).toBe(0);
+  });
+});
+
+describe("GET /api/v1/projects/{id}", () => {
+  it("reopens a saved project with identical results and the same applied interventions", async () => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const res = await api.get(created.id);
+    expect(res.status).toBe(200);
+    const { data } = await res.clone().json();
+    expect(contract("GET", "/api/v1/projects/{id}")[200].body!.safeParse(await res.json()).success).toBe(true);
+    expect(data.result).toEqual(created.result);
+    expect(data.appliedHazards).toEqual(created.appliedHazards);
+    expect(data.input).toEqual(DEMO_PROJECT);
+    expect(data).not.toHaveProperty("editToken");
+    expect(JSON.stringify(data)).not.toContain("sha256:");
+  });
+
+  it.each([
+    ["an unknown id", "00000000-0000-4000-8000-999999999999"],
+    ["a malformed id (same answer)", "not-a-uuid"],
+  ])("404 for %s", async (_name, id) => {
+    const api = await routes();
+    const res = await api.get(id);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: { code: "not_found", message: "No such project." } });
+  });
+});
+
+describe("PUT and DELETE /api/v1/projects/{id}", () => {
+  it("403 without the edit token or with a wrong one; nothing changes", async () => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const change = { input: { ...DEMO_PROJECT, horizon: "2075" }, appliedHazards: [] };
+    expect((await api.put(created.id, change)).status).toBe(403);
+    expect((await api.put(created.id, change, "A".repeat(43))).status).toBe(403);
+    expect((await api.del(created.id, "A".repeat(43))).status).toBe(403);
+    expect(store.get(created.id)!.inputSnapshot.input.horizon).toBe(DEMO_PROJECT.horizon);
+  });
+
+  it("saves changes with the token, recalculated on the server", async () => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const input = { ...DEMO_PROJECT, horizon: "2075" as const };
+    const res = await api.put(created.id, { input, appliedHazards: [] }, created.editToken);
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.result).toEqual(JSON.parse(JSON.stringify(calculateSnapshot(input, [], LIVE.data))));
+    expect(data.appliedHazards).toEqual([]);
+  });
+
+  it("deletes with the token; the link then answers 404", async () => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const res = await api.del(created.id, created.editToken);
+    expect(res.status).toBe(204);
+    expect((await api.get(created.id)).status).toBe(404);
+  });
+});

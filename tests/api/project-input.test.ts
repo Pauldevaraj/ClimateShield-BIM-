@@ -124,6 +124,13 @@ describe("every endpoint that accepts input uses the shared schema", () => {
     "app/api/v1/client-errors/route.ts", // browser error reports, validated by parseClientErrorReport (#23)
   ];
 
+  // readSaveRequest (saving, ticket 07) wraps readProjectInput; the next test checks it still does.
+  const VALIDATORS = /\b(readProjectInput|readSaveRequest)\b/;
+
+  it("readSaveRequest validates with readProjectInput", () => {
+    expect(readFileSync("lib/server/save-request.ts", "utf8")).toMatch(/await readProjectInput\(/);
+  });
+
   it("POST, PUT and PATCH handlers call readProjectInput", () => {
     const files = routeFiles("app/api");
     expect(files.length).toBeGreaterThan(0);
@@ -131,7 +138,7 @@ describe("every endpoint that accepts input uses the shared schema", () => {
       if (notProjectInput.includes(file)) continue;
       const source = readFileSync(file, "utf8");
       if (/export\s+(const|async function|function)\s+(POST|PUT|PATCH)\b/.test(source)) {
-        expect(source, `${file} must validate with readProjectInput`).toContain("readProjectInput");
+        expect(source, `${file} must validate with readProjectInput`).toMatch(VALIDATORS);
       }
     }
   });
