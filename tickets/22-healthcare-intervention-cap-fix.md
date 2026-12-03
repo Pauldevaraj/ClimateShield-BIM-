@@ -23,7 +23,7 @@ The same thing happened if an intervention was applied and the user then changed
 - [x] Government office and school at the worst category: interventions are still offered.
 - [x] For every building type, category and hazard: offered ⇔ vulnerability goes down; severity and exposure never change.
 - [x] A capped intervention left selected changes nothing in the before/after.
-- [ ] `npm run check` passes in CI.
+- [x] `npm run check` passes in CI.
 - [ ] The §12.2 walkthrough passes on the demo deployment, including offline.
 
 ## Depends on

@@ -19,6 +19,7 @@ Keep interventions live in the browser and save the applied interventions and be
 
 ## Backend
 - On save, the server runs `buildRecommendations` and `compareInterventions` and stores the result.
+- Since ticket 22 (#31), `buildRecommendations(assessment, rules, vulnerability)` also takes the vulnerability rules, so the server must load them too. It offers an intervention only when it lowers vulnerability, and `compareInterventions` ignores any that don't.
 - Only building characteristics change between before and after; a server-side test asserts climate values are identical (architecture §9).
 
 ## Acceptance criteria
