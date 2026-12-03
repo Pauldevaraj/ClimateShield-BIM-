@@ -1,7 +1,7 @@
 // Same-origin API and security headers (ticket 20).
 import { describe, expect, it } from "vitest";
 import { API_CSP, pageCsp, securityHeaders } from "@/lib/security-headers";
-import { isCrossOriginWrite, middleware, config } from "@/middleware";
+import { isCrossOriginWrite, proxy, config } from "@/proxy";
 import { NextRequest } from "next/server";
 
 const ORIGIN = "https://climateshield.example";
@@ -25,7 +25,7 @@ describe("same-origin guard", () => {
     ["a PATCH with only Sec-Fetch-Site: cross-site", "PATCH", { "sec-fetch-site": "cross-site" }],
     ["a POST from a sandboxed frame (Origin: null)", "POST", { origin: "null" }],
   ])("blocks %s with 403", async (_name, method, headers) => {
-    const response = middleware(req(method, headers));
+    const response = proxy(req(method, headers));
     expect(response.status).toBe(403);
     expect(response.headers.get("access-control-allow-origin")).toBeNull();
     expect(await response.json()).toEqual({
@@ -38,7 +38,7 @@ describe("same-origin guard", () => {
   });
 
   it("never sends CORS headers", () => {
-    const response = middleware(req("POST", { origin: ORIGIN }));
+    const response = proxy(req("POST", { origin: ORIGIN }));
     expect([...response.headers.keys()].filter((k) => k.startsWith("access-control-"))).toEqual([]);
   });
 });

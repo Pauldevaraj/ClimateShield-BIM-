@@ -563,9 +563,9 @@ export const UNKNOWN_API_PATH: Pick<EndpointContract, "routeFile" | "responses">
   responses: { 404: error("No such API endpoint") },
 };
 
-/** Statuses the platform or middleware can add to any endpoint. */
+/** Statuses the platform or proxy can add to any endpoint. */
 export const COMMON_RESPONSES: Record<number, ResponseContract> = {
-  403: error("A cross-origin write (middleware.ts)"),
+  403: error("A cross-origin write (proxy.ts)"),
   429: { description: "Rate limited by the Vercel Firewall (security/firewall-rules.json)", body: null },
 };
 

@@ -1,5 +1,5 @@
 /**
- * Same-origin guard for the API (ticket 20, architecture §12.3).
+ * Same-origin guard for the API (ticket 20, architecture §12.3). Next.js 16 calls this file the proxy (formerly middleware.ts).
  *
  * The API serves only this app's own page: no CORS headers are ever sent, so
  * other sites cannot read API responses. This also stops other sites from
@@ -24,7 +24,7 @@ export function isCrossOriginWrite(request: Request, ownOrigin: string): boolean
   return origin !== null && origin !== ownOrigin;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (isCrossOriginWrite(request, request.nextUrl.origin)) {
     return NextResponse.json(
       { error: { code: "forbidden", message: "Cross-origin requests are not allowed." } },

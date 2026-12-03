@@ -146,7 +146,7 @@
             }
           },
           "403": {
-            "description": "A cross-origin write (middleware.ts)",
+            "description": "A cross-origin write (proxy.ts)",
             "content": {
               "application/json": {
                 "schema": {
@@ -306,7 +306,7 @@
             }
           },
           "403": {
-            "description": "A cross-origin write (middleware.ts)",
+            "description": "A cross-origin write (proxy.ts)",
             "content": {
               "application/json": {
                 "schema": {
@@ -455,7 +455,7 @@
             }
           },
           "403": {
-            "description": "A cross-origin write (middleware.ts)",
+            "description": "A cross-origin write (proxy.ts)",
             "content": {
               "application/json": {
                 "schema": {
@@ -557,7 +557,7 @@
             "description": "Deleted"
           },
           "403": {
-            "description": "A cross-origin write (middleware.ts)",
+            "description": "A cross-origin write (proxy.ts)",
             "content": {
               "application/json": {
                 "schema": {

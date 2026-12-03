@@ -9,7 +9,7 @@ Ticket 20 ([#22](https://github.com/Pauldevaraj/ClimateShield-BIM-/issues/22)), 
 | JSON only | same | `415 unsupported_media_type` |
 | Strict JSON, object only, no unknown top-level fields | same | `400 bad_request` |
 | No unknown input fields | [`lib/schema.ts`](../lib/schema.ts) (`unknownFields: "reject"`) | `422 validation_failed` |
-| Same-origin writes | [`middleware.ts`](../middleware.ts) | `403 forbidden` |
+| Same-origin writes | [`proxy.ts`](../proxy.ts) | `403 forbidden` |
 | Random, unlisted project ids; edit token | [`lib/server/project-access.ts`](../lib/server/project-access.ts) | `404 not_found` / `403 forbidden` |
 | Security headers | [`lib/security-headers.ts`](../lib/security-headers.ts) via `next.config.ts` | — |
 | No internals in errors | [`lib/server/api-response.ts`](../lib/server/api-response.ts) (`withErrorHandling`) | `500 internal_error` |
@@ -60,7 +60,7 @@ Rate limiting cannot be tested locally (the Firewall only runs on Vercel). The a
 
 ## Same-origin only
 
-No response sends CORS headers, so another site's scripts cannot read the API. `middleware.ts` (runs only on `/api/*`) also refuses `POST`, `PUT`, `PATCH` and `DELETE` with `403` when the browser says the request came from another origin (`Sec-Fetch-Site` other than `same-origin`/`none`, or a foreign `Origin`, including `null`). Requests with neither header are not browser requests and pass. A Vercel preview URL is a different origin from production, so each deployment only accepts writes from its own page.
+No response sends CORS headers, so another site's scripts cannot read the API. `proxy.ts` (runs only on `/api/*`) also refuses `POST`, `PUT`, `PATCH` and `DELETE` with `403` when the browser says the request came from another origin (`Sec-Fetch-Site` other than `same-origin`/`none`, or a foreign `Origin`, including `null`). Requests with neither header are not browser requests and pass. A Vercel preview URL is a different origin from production, so each deployment only accepts writes from its own page.
 
 ## Anonymous projects (D14)
 
