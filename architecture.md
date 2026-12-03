@@ -456,7 +456,7 @@ The page is prerendered during `next build`, which loads these modules, so **a m
 
 ### 6.4 Database (post-MVP)
 
-Implemented in ticket 03 ([`lib/server/schema.ts`](./lib/server/schema.ts), migration `db/migrations/0000_initial_schema.sql`); `dataset_promotions` added in ticket 04 (`0001_dataset_promotions.sql`). Every dataset table is keyed by `(dataset_version_id, …)`, so each imported version is a complete, self-contained copy and old versions stay readable for the assessments that used them.
+Implemented in ticket 03 ([`lib/server/schema.ts`](./lib/server/schema.ts), migration `db/migrations/0000_initial_schema.sql`); `dataset_promotions` added in ticket 04 (`0001_dataset_promotions.sql`); the app role's read grant on Neon Auth user ids added in ticket 13 (`0002_app_reads_auth_users.sql`); `dataset_promotions` made insert-only for the app role (`0003_app_cannot_edit_promotions.sql`). Every dataset table is keyed by `(dataset_version_id, …)`, so each imported version is a complete, self-contained copy and old versions stay readable for the assessments that used them.
 
 ```mermaid
 erDiagram

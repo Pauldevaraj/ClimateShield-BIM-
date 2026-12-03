@@ -167,4 +167,28 @@ describe.skipIf(!url)("schema constraints (database)", () => {
       );
       await expectError(`delete from dataset_versions where id = $1`, [dv], "23001"); // restrict_violation
     }));
+
+  it("lets the app role add and read dataset promotions but never change or remove them", async (ctx) => {
+    const { rows } = await client.query(`select exists (select 1 from pg_roles where rolname = 'climateshield_app') as ok`);
+    if (!rows[0].ok) return ctx.skip(); // a branch without the app role
+    const priv = async (p: string) =>
+      (await client.query(`select has_table_privilege('climateshield_app', 'dataset_promotions', $1) as ok`, [p])).rows[0].ok;
+    expect(await priv("SELECT")).toBe(true);
+    expect(await priv("INSERT")).toBe(true);
+    expect(await priv("UPDATE")).toBe(false);
+    expect(await priv("DELETE")).toBe(false);
+    expect(await priv("TRUNCATE")).toBe(false);
+  });
+
+  it("lets the app role read Neon Auth user ids when Neon Auth is present", async (ctx) => {
+    const { rows } = await client.query(
+      `select to_regclass('neon_auth.user') is not null as auth,
+              exists (select 1 from pg_roles where rolname = 'climateshield_app') as app`,
+    );
+    if (!rows[0].auth || !rows[0].app) return ctx.skip(); // a branch without Neon Auth or the app role
+    const { rows: grant } = await client.query(
+      `select has_column_privilege('climateshield_app', 'neon_auth."user"', 'id', 'SELECT') as ok`,
+    );
+    expect(grant[0].ok).toBe(true);
+  });
 });

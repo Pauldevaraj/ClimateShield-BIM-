@@ -29,7 +29,7 @@ Hosted Postgres for the post-MVP backend (ticket 02, issue #4). Decisions: [`arc
 | Role | Rights | Used by |
 | --- | --- | --- |
 | `neondb_owner` | Owns the database and its tables | Migrations only (ticket 03). Never set as the app's `DATABASE_URL`. |
-| `climateshield_app` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables in `public` owned by `neondb_owner` (now and in future, through default privileges); sequence usage. Not a superuser; cannot create tables, databases or roles. | The app (`DATABASE_URL`). |
+| `climateshield_app` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables in `public` owned by `neondb_owner` (now and in future, through default privileges), except `dataset_promotions`, an audit log it may only read and add to (migration 0003); `SELECT` on `neon_auth.user.id` (migration 0002, re-applied by every `db:migrate` so it appears once Neon Auth is set up); sequence usage. Not a superuser; cannot create tables, databases or roles. | The app (`DATABASE_URL`). |
 
 Each branch has its own `climateshield_app` password, so a leaked development credential cannot reach production.
 
@@ -47,7 +47,7 @@ The schema is defined in TypeScript in [`lib/server/schema.ts`](../lib/server/sc
 | --- | --- |
 | `npm run db:generate -- --name <what_changed>` | Writes a new migration from changes to `schema.ts`. Review the SQL before committing. |
 | `npm run db:check` | Fails if `schema.ts` has changes with no migration. No database needed; CI runs it. |
-| `npm run db:migrate` | Applies pending migrations to `DATABASE_MIGRATION_URL`, all in one transaction, and records them in `drizzle.__drizzle_migrations`. Refuses to run as `climateshield_app`. |
+| `npm run db:migrate` | Applies pending migrations to `DATABASE_MIGRATION_URL`, all in one transaction, and records them in `drizzle.__drizzle_migrations`. Then re-applies the app role's Neon Auth read grant (a no-op if already there or if Neon Auth is not set up); if that step fails, the migrations are already applied and only the grant is missing, so fix the grant and re-run. Refuses to run as `climateshield_app`. |
 | `npm run db:studio` | Drizzle Studio (browse data) on `DATABASE_MIGRATION_URL`. |
 
 `DATABASE_MIGRATION_URL` is the **owner** role (`neondb_owner`) connection string for the target branch. Use the direct host (no `-pooler`). It is only for migrations: never set it in Vercel's runtime variables or as `DATABASE_URL`.

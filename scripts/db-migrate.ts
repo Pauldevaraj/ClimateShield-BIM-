@@ -7,6 +7,11 @@
  * TCP with node-postgres so all pending migrations apply in one transaction:
  * either every one is applied or none is. Applied migrations are recorded in
  * drizzle.__drizzle_migrations.
+ *
+ * Afterwards it re-applies the app role's read grant on Neon Auth's user ids
+ * (migration 0002). That migration does nothing on a branch where Neon Auth is
+ * not set up yet, and is never re-run once recorded, so without this the grant
+ * would stay missing after Neon Auth is added. GRANT is idempotent.
  */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -36,6 +41,8 @@ async function main() {
 
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
+    console.log(await ensureAppReadsAuthUsers(pool));
+
     const { rows } = await pool.query<{ hash: string; created_at: string }>(
       "select hash, created_at from drizzle.__drizzle_migrations order by created_at",
     );
@@ -43,6 +50,19 @@ async function main() {
   } finally {
     await pool.end();
   }
+}
+
+/** Same grant as db/migrations/0002_app_reads_auth_users.sql, safe to run any number of times. */
+async function ensureAppReadsAuthUsers(pool: Pool): Promise<string> {
+  const { rows } = await pool.query<{ auth: boolean; app: boolean }>(
+    `select to_regclass('neon_auth.user') is not null as auth,
+            exists (select 1 from pg_roles where rolname = 'climateshield_app') as app`,
+  );
+  if (!rows[0]?.app) return "App role climateshield_app not found: Neon Auth read grant skipped.";
+  if (!rows[0]?.auth) return "Neon Auth is not set up on this branch: its read grant is skipped until it is.";
+  await pool.query("grant usage on schema neon_auth to climateshield_app");
+  await pool.query('grant select (id) on neon_auth."user" to climateshield_app');
+  return "App role can read Neon Auth user ids.";
 }
 
 main().catch((error: unknown) => {
