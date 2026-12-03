@@ -14,10 +14,12 @@
     "smoke:api": "node scripts/smoke-api.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@radix-ui/react-label": "^2.1.17",
     "@radix-ui/react-slot": "^1.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.85.0",
     "next": "15.5.29",
     "react": "19.1.0",

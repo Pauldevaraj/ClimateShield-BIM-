@@ -792,7 +792,7 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 | App hosting | **Decided:** Vercel. The demo deploys from the `demo` branch; post-MVP work deploys from `main` with a preview for every pull request. | #3, #23 |
 | Database hosting region | **Decided:** Singapore, AWS `ap-southeast-1`. Personal data from accounts (#15) is transferred outside Malaysia, so the privacy notice must say so and the transfer must meet PDPA cross-border rules. **Owner:** the project owner handles PDPA and KKR/JKR acceptance before accounts ship. | #4, #15 |
 | Database provider | **Decided:** Neon (Postgres 18), project in `ap-southeast-1`. | #4 |
-| Backup / restore window | **Decided for now:** the current Neon plan's 6 hours of point-in-time restore history. Revisit before real user data is stored. | #4, #23 |
+| Backup / restore window | **Decided for now:** the current Neon plan's 6 hours of point-in-time restore history. Revisit before real user data is stored. Restore rehearsed on `development` (runbook in [`docs/database.md`](./docs/database.md)). | #4, #23 |
 | ORM / query layer | **Decided:** Drizzle ORM with the Neon serverless driver. | #4 |
 | Auth provider | **Decided:** Neon Auth (users stored in the project database). | #15 |
 | Rate limiting | **Decided:** Vercel Firewall rules. | #22 |
