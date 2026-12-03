@@ -2,7 +2,7 @@
 // where the approved mockup (screen 23) draws them; nothing is looked up on a server.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { project } from "@/components/location-map";
+import { labelSide, PIN_ANCHOR, PIN_BOX, project } from "@/components/location-map";
 import { climateDataset } from "@/lib/data";
 
 /** Pin centres in mockup/map-picker.html (same 560 × 640 drawing). */
@@ -29,11 +29,20 @@ describe("location map", () => {
     }
   });
 
-  it("keeps pins far enough apart to tap separately (Shah Alam and Putrajaya are closest)", () => {
-    const points = climateDataset.locations.map((l) => project(l.coordinates));
-    for (let i = 0; i < points.length; i++) {
-      for (let j = i + 1; j < points.length; j++) {
-        expect(Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y)).toBeGreaterThan(20);
+  it.each([280, 330, 390, 600])("at a %i px wide map, a tap on each dot lands on its own pin's button only", (width) => {
+    const scale = width / 560;
+    const pins = climateDataset.locations.map((l) => {
+      const { x, y } = project(l.coordinates);
+      const dot = { x: x * scale, y: y * scale };
+      const anchor = PIN_ANCHOR[labelSide(l.id)];
+      return { id: l.id, dot, box: { left: dot.x - anchor, top: dot.y - anchor } };
+    });
+    const inside = (p: { x: number; y: number }, box: { left: number; top: number }) =>
+      p.x >= box.left && p.x <= box.left + PIN_BOX && p.y >= box.top && p.y <= box.top + PIN_BOX;
+    for (const pin of pins) {
+      expect(inside(pin.dot, pin.box), pin.id).toBe(true);
+      for (const other of pins) {
+        if (other.id !== pin.id) expect(inside(pin.dot, other.box), `${pin.id} under ${other.id}`).toBe(false);
       }
     }
   });

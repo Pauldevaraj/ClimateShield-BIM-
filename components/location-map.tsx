@@ -41,6 +41,24 @@ const LABEL_SIDE: Partial<Record<LocationId, "above-left" | "left" | "below">> =
   "johor-bahru": "left",
 };
 
+/**
+ * Each pin is a 44 px button. Where two pins are close (Shah Alam and
+ * Putrajaya are about 14 px apart on a phone), each button's box extends away
+ * from the other, so a tap on either dot always lands on its own button. The
+ * anchor is where the dot sits inside the box, in px.
+ */
+export const PIN_BOX = 44;
+export const PIN_ANCHOR: Record<"above-left" | "left" | "below" | "right", number> = {
+  "above-left": 36,
+  below: 8,
+  left: 22,
+  right: 22,
+};
+
+export function labelSide(id: LocationId): keyof typeof PIN_ANCHOR {
+  return LABEL_SIDE[id] ?? "right";
+}
+
 export interface MapLocation {
   id: LocationId;
   name: string;
@@ -61,6 +79,13 @@ export function LocationMap({ locations, value, onChange, onDone }: LocationMapP
   const [tapped, setTapped] = useState<{ kind: "pin"; id: string } | { kind: "outside"; x: number; y: number } | null>(
     null,
   );
+  // A change from the list or Reset (not from the map) clears the map's own message.
+  const [seenValue, setSeenValue] = useState(value);
+  if (value !== seenValue) {
+    setSeenValue(value);
+    const fromMap = tapped !== null && (tapped.kind === "pin" ? tapped.id === value : value === "");
+    if (!fromMap) setTapped(null);
+  }
   const selected = locations.find((l) => l.id === value);
   // The "no data" state lasts until a location is chosen again, on the map or in the list.
   const outside = tapped?.kind === "outside" && value === "" ? tapped : null;
@@ -80,7 +105,11 @@ export function LocationMap({ locations, value, onChange, onDone }: LocationMapP
   return (
     <div className="grid gap-3 rounded-md border bg-white p-3">
       {/* Clicking the drawing itself is a pointer extra; keyboard users have the pins and the list. */}
-      <div className="relative w-full cursor-crosshair select-none" style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }} onClick={tapMap}>
+      <div
+        className="relative w-full cursor-crosshair select-none"
+        style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
+        onClick={tapMap}
+      >
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           className="absolute inset-0 size-full rounded-md bg-[#E8F1F7]"
@@ -126,7 +155,8 @@ export function LocationMap({ locations, value, onChange, onDone }: LocationMapP
           {locations.map((l) => {
             const { x, y } = project(l.coordinates);
             const isSelected = l.id === value;
-            const side = LABEL_SIDE[l.id] ?? "right";
+            const side = labelSide(l.id);
+            const anchor = PIN_ANCHOR[side];
             return (
               <li key={l.id}>
                 <button
@@ -136,27 +166,36 @@ export function LocationMap({ locations, value, onChange, onDone }: LocationMapP
                     setTapped({ kind: "pin", id: l.id });
                     onChange(l.id);
                   }}
-                  className="group absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-teal"
-                  style={{ left: `${(x / WIDTH) * 100}%`, top: `${(y / HEIGHT) * 100}%` }}
+                  className="group absolute size-11 rounded-md focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-teal"
+                  style={{
+                    left: `calc(${(x / WIDTH) * 100}% - ${anchor}px)`,
+                    top: `calc(${(y / HEIGHT) * 100}% - ${anchor}px)`,
+                    zIndex: isSelected ? 2 : 1,
+                  }}
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "flex items-center justify-center rounded-full border-[3px] border-white shadow",
-                      isSelected ? "size-6 bg-teal" : "size-5 bg-navy group-hover:bg-teal",
+                      "absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-white shadow",
+                      isSelected ? "size-5 bg-teal" : "size-4 bg-navy group-hover:bg-teal",
                     )}
+                    style={{ left: anchor, top: anchor }}
                   >
-                    {isSelected && <span className="size-2 rounded-full bg-white" />}
+                    {isSelected && <span className="size-1.5 rounded-full bg-white" />}
                   </span>
+                  {/* The name is part of the button, so tapping it picks the pin too. */}
                   <span
                     className={cn(
-                      "pointer-events-none absolute whitespace-nowrap text-[13px] text-navy [paint-order:stroke] [text-shadow:0_0_3px_#fff,0_0_3px_#fff,0_0_3px_#fff] sm:text-[15px]",
+                      "absolute whitespace-nowrap px-0.5 py-1 text-[13px] text-navy [text-shadow:0_0_3px_#fff,0_0_3px_#fff,0_0_3px_#fff] sm:text-[15px]",
                       isSelected ? "font-bold" : "font-semibold",
-                      side === "above-left" && "right-[calc(100%-6px)] bottom-[calc(50%+2px)]",
-                      side === "left" && "right-[calc(100%-6px)] top-1/2 -translate-y-1/2",
-                      side === "below" && "left-[calc(100%-8px)] top-[calc(50%+4px)]",
-                      side === "right" && "left-[calc(100%-6px)] top-1/2 -translate-y-1/2",
+                      side === "above-left" && "-translate-x-full -translate-y-full",
+                      side === "left" && "-translate-x-full -translate-y-1/2",
+                      side === "right" && "-translate-y-1/2",
                     )}
+                    style={{
+                      left: side === "right" ? anchor + 10 : side === "below" ? anchor + 4 : anchor - 6,
+                      top: side === "below" ? anchor + 4 : side === "above-left" ? anchor - 2 : anchor,
+                    }}
                   >
                     {l.name}
                   </span>
@@ -167,28 +206,33 @@ export function LocationMap({ locations, value, onChange, onDone }: LocationMapP
         </ul>
       </div>
 
-      {outside && (
-        <div role="alert" className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <div>
-            <strong className="block">No data for this location</strong>
-            ClimateShield has synthetic data for {locations.length} locations only:{" "}
-            {locations.map((l) => l.name).join(", ")}. Pick one of the pins, or choose from the list. No scores are
-            shown until a supported location is chosen.
+      {/* Live regions stay in the page and only their content changes, so screen readers announce it. */}
+      <div role="alert">
+        {outside && (
+          <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div>
+              <strong className="block">No data for this location</strong>
+              ClimateShield has synthetic data for {locations.length} locations only:{" "}
+              {locations.map((l) => l.name).join(", ")}. Pick one of the pins, or choose from the list. No scores are
+              shown until a supported location is chosen.
+            </div>
           </div>
-        </div>
-      )}
-      {confirmed && (
-        <div role="status" className="flex gap-2 rounded-md border border-teal/40 bg-teal/5 p-3 text-sm text-teal-950">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <div>
-            <strong className="block">
-              {confirmed.name}, {confirmed.state}
-            </strong>
-            Scores now use {confirmed.name}&apos;s synthetic climate and exposure values.
+        )}
+      </div>
+      <div role="status">
+        {confirmed && (
+          <div className="flex gap-2 rounded-md border border-teal/40 bg-teal/5 p-3 text-sm text-teal-950">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <div>
+              <strong className="block">
+                {confirmed.name}, {confirmed.state}
+              </strong>
+              Scores now use {confirmed.name}&apos;s synthetic climate and exposure values.
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
       <button
         type="button"
         onClick={onDone}
