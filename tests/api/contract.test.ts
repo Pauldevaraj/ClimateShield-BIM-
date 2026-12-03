@@ -231,7 +231,7 @@ describe("GET /api/v1/diagnostics/error matches its contract", () => {
   });
 });
 
-describe("unknown API paths and the middleware match the contract", () => {
+describe("unknown API paths and the proxy match the contract", () => {
   it("404 for any other /api path", async () => {
     const { GET } = await import("@/app/api/[...path]/route");
     await expectMatches(GET(), UNKNOWN_API_PATH.responses);
@@ -239,8 +239,8 @@ describe("unknown API paths and the middleware match the contract", () => {
 
   it("403 for a cross-origin write", async () => {
     const { NextRequest } = await import("next/server");
-    const { middleware } = await import("@/middleware");
-    const res = middleware(
+    const { proxy } = await import("@/proxy");
+    const res = proxy(
       new NextRequest("https://site.test/api/v1/client-errors", {
         method: "POST",
         headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" },

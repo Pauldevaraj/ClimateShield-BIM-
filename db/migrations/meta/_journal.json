@@ -15,6 +15,13 @@
       "when": 1796211709365,
       "tag": "0001_dataset_promotions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796299852867,
+      "tag": "0002_app_reads_auth_users",
+      "breakpoints": true
     }
   ]
 }

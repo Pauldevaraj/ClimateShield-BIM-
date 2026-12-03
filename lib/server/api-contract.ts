@@ -420,6 +420,18 @@ export interface EndpointContract {
   responses: Record<number, ResponseContract>;
 }
 
+const RetentionResult = named(
+  "RetentionResult",
+  z
+    .object({
+      anonymousDeleted: z.int().min(0),
+      orphanedDeleted: z.int().min(0),
+      ownerCheckRan: z.boolean(),
+    })
+    .strict(),
+  "What the daily deletion job removed (ticket 13).",
+);
+
 const error = (description: string): ResponseContract => ({ description, body: ErrorEnvelope });
 
 export const ENDPOINTS: EndpointContract[] = [
@@ -472,6 +484,18 @@ export const ENDPOINTS: EndpointContract[] = [
     responses: {
       404: error("Production: no such endpoint"),
       500: error("Preview and development: the forced error"),
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v1/jobs/retention",
+    routeFile: "app/api/v1/jobs/retention/route.ts",
+    summary:
+      "Daily deletion job, called by Vercel Cron with the CRON_SECRET bearer token. Anything else gets a 404.",
+    responses: {
+      200: { description: "Deleted counts", body: success(RetentionResult) },
+      404: error("Missing or wrong token: no such endpoint"),
+      500: error("Unexpected server error"),
     },
   },
   {
@@ -539,9 +563,9 @@ export const UNKNOWN_API_PATH: Pick<EndpointContract, "routeFile" | "responses">
   responses: { 404: error("No such API endpoint") },
 };
 
-/** Statuses the platform or middleware can add to any endpoint. */
+/** Statuses the platform or proxy can add to any endpoint. */
 export const COMMON_RESPONSES: Record<number, ResponseContract> = {
-  403: error("A cross-origin write (middleware.ts)"),
+  403: error("A cross-origin write (proxy.ts)"),
   429: { description: "Rate limited by the Vercel Firewall (security/firewall-rules.json)", body: null },
 };
 

@@ -75,7 +75,8 @@ New screens get a mockup and sign-off before they are built (tickets #15–#19).
 | `GET /api/v1/projects` | Signed-in user's own projects only; anonymous projects are never listed | Planned (#16) |
 | Duplicate a project; claim an anonymous project into a new account (by its edit token); delete an account | Project list and accounts | Planned (#16, #15) |
 | IFC upload token, job status, confirm extracted values | Owner-only; another user's job is 404 | Planned (#17) |
-| `/api/v1/jobs/*` | Scheduled retries and deletions, called by the scheduler with a secret; 404 otherwise | Planned (ticket 23) |
+| `GET /api/v1/jobs/retention` | Daily deletion job (anonymous projects after 12 months, deleted accounts' projects), called by Vercel Cron with `CRON_SECRET`; 404 otherwise. Runs once production deploys from `main` (ticket 23) | Built (#15) |
+| Other `/api/v1/jobs/*` | Scheduled retries (IFC jobs), same secret rule | Planned (#17, ticket 23) |
 | `GET /api/v1/assessments/:id/report.pdf` | PDF from the stored snapshot; same read rule as its project | Planned (#18) |
 
 Exact paths for the planned routes are fixed in their tickets, and added here when each ticket lands (§17.9). Every route returns `{ data }` or `{ error: { code, message, fields? } }` (§4.1).
@@ -317,7 +318,7 @@ Built modules are marked **(built)**; the rest are planned, with indicative path
 | `instrumentation.ts`, `lib/server/startup.ts` **(built)** | Server | Validate configuration when the server starts; exit on error | #3 |
 | `app/api/v1/reference-data/route.ts` | API | Live (or requested) dataset version for the browser | #21 |
 | `app/api/v1/projects/route.ts`, `[id]/route.ts` | API | Create, read, update, delete projects; save runs the engine and stores the snapshot | #9 |
-| `middleware.ts`, `lib/server/rate-limit.ts` | API | Security headers, rate and size limits | #22 |
+| `proxy.ts`, `lib/server/rate-limit.ts` | API | Security headers, rate and size limits | #22 |
 | `lib/server/config.ts` **(built)** | Server | Typed environment variables, fail fast | #3 |
 | `lib/server/db.ts` **(built)**, `lib/server/datasets.ts` **(built)**, `lib/server/repositories/*` | Server data access | Database client; read/write dataset versions, projects, assessments | #4, #5, #6 |
 | `lib/server/schema.ts`, `db/migrations/*`, `scripts/db-migrate.ts` **(built)** | Data | Drizzle schema, generated expand/contract migrations, migration runner | #5 |
@@ -929,7 +930,7 @@ flowchart LR
   **Implemented (ticket 20)**, details in [`docs/security.md`](./docs/security.md):
   - Rate limits are Vercel Firewall rules kept in [`security/firewall-rules.json`](./security/firewall-rules.json) and applied with `npm run firewall:apply`: per IP, 10 writes and 120 requests per minute on `/api/v1/`, then `429`.
   - Bodies go through `readJsonBody` ([`lib/server/json-body.ts`](./lib/server/json-body.ts)) inside `readProjectInput`, so the following are rejected before anything is written: 16 KB maximum (`413`), `application/json` only (`415`), a JSON object only (`400`), no unknown top-level fields (`400`), no unknown input fields (`422`).
-  - [`middleware.ts`](./middleware.ts) refuses cross-origin `POST`/`PUT`/`PATCH`/`DELETE` with `403`. No CORS headers are sent.
+  - [`proxy.ts`](./proxy.ts) refuses cross-origin `POST`/`PUT`/`PATCH`/`DELETE` with `403`. No CORS headers are sent.
   - [`lib/server/project-access.ts`](./lib/server/project-access.ts) has UUID id parsing (a malformed id is a `404`), edit tokens (256-bit, only the SHA-256 hash stored, `Authorization: Bearer`, constant-time check, `403`) and a test that forbids a project listing. Ticket 07 uses these.
   - Security headers come from [`lib/security-headers.ts`](./lib/security-headers.ts): CSP, HSTS, nosniff, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and COOP. The API gets `default-src 'none'`. The page CSP allows inline scripts because the page is static (no nonces); everything else is `'self'`.
   - CI fails on a high or critical advisory in a production dependency (`npm run audit:prod`). Dependabot covers npm and Actions.

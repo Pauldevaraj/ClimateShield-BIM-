@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, CopyPlus, Loader2, Pencil, RefreshCw } from "lucide-react";
 import { AppChrome, ClimateShieldApp, type EditableProject } from "@/components/climate-shield-app";
 import { AssumptionsPanel } from "@/components/assumptions-panel";
@@ -109,6 +109,8 @@ export function SavedProjectPage({ id }: { id: string }) {
   );
 }
 
+const noSubscribe = () => () => {};
+
 interface ViewProps {
   project: SavedProject;
   canEdit: boolean;
@@ -132,8 +134,9 @@ function SavedProjectView({ project, canEdit, onEdit, onCopy }: ViewProps) {
     project.liveDatasetVersion !== null && project.liveDatasetVersion !== project.datasetVersion
       ? project.liveDatasetVersion
       : null;
-  const [url, setUrl] = useState(projectPath(project.id));
-  useEffect(() => setUrl(`${window.location.origin}${projectPath(project.id)}`), [project.id]);
+  // The full link needs the browser's origin; the prerendered HTML uses the path alone.
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+  const url = `${origin}${projectPath(project.id)}`;
 
   return (
     <AppChrome banner={online ? null : <OfflineBanner />}>

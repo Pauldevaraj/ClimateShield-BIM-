@@ -118,6 +118,11 @@ export function AppChrome({ children, banner }: { children: ReactNode; banner?: 
       </div>
       {banner}
       {children}
+      <footer className="mx-auto max-w-[1360px] px-4 pb-8 pt-2 text-xs text-muted-foreground sm:px-8">
+        <Link href="/privacy" className="underline">
+          Privacy notice
+        </Link>
+      </footer>
     </div>
   );
 }

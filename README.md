@@ -114,7 +114,7 @@ lib/server/   server-only: typed config, API response envelope, database client,
 db/migrations/ SQL migrations generated from lib/server/schema.ts
 docs/         database.md (Neon branches, roles, restore runbook), operations.md (deploy, rollback, monitoring), security.md (API protection), openapi.json (API description, generated)
 security/     firewall-rules.json (Vercel Firewall rate limits)
-middleware.ts same-origin guard for /api/* writes
+proxy.ts       same-origin guard for /api/* writes
 instrumentation.ts  validates configuration when the server starts
 data/         climate-scenarios.json, vulnerability-rules.json, intervention-rules.json (synthetic)
 tests/        unit tests; tests/api/ for the API; tests/db/ for the schema (*.db.test.ts need TEST_DATABASE_URL)
