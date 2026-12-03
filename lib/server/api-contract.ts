@@ -227,6 +227,130 @@ export const ClientErrorRequest = named(
 export const ClientErrorAccepted = named("ClientErrorAccepted", z.object({ received: z.literal(true) }).strict());
 
 // ---------------------------------------------------------------------------
+// Saved projects (ticket 07)
+// ---------------------------------------------------------------------------
+
+const ProjectInput = named(
+  "ProjectInput",
+  z
+    .object({
+      projectName: z.string().min(1).max(100),
+      location: z.enum(LOCATION_IDS),
+      buildingType: z.enum(BUILDING_TYPES),
+      designLifespan: z.union([z.literal(25), z.literal(50), z.literal(75)]),
+      horizon: z.enum(HORIZONS),
+      characteristics: z
+        .object(Object.fromEntries(CHARACTERISTIC_IDS.map((c) => [c, z.string()])) as Record<
+          (typeof CHARACTERISTIC_IDS)[number],
+          z.ZodString
+        >)
+        .strict(),
+    })
+    .strict(),
+);
+
+const AppliedHazards = z.array(z.enum(HAZARD_IDS)).max(HAZARD_IDS.length);
+
+export const SaveRequest = named(
+  "SaveRequest",
+  z.object({ input: ProjectInput, appliedHazards: AppliedHazards.optional() }).strict(),
+);
+
+const HazardResult = named(
+  "HazardResult",
+  z.discriminatedUnion("status", [
+    z
+      .object({
+        status: z.literal("available"),
+        hazard: z.enum(HAZARD_IDS),
+        severity: ordinal,
+        exposure: ordinal,
+        vulnerability: ordinal,
+        rawRisk: z.number().int().min(1).max(125),
+        score: z.number().int().min(1).max(100),
+        band: z.enum(RISK_BAND_IDS),
+        characteristic: z.enum(CHARACTERISTIC_IDS),
+        characteristicOption: z.string(),
+      })
+      .strict(),
+    // Missing data: no score at all, never 0.
+    z
+      .object({
+        status: z.literal("unavailable"),
+        hazard: z.enum(HAZARD_IDS),
+        missing: z.array(z.enum(["severity", "exposure", "vulnerability"])).min(1),
+      })
+      .strict(),
+  ]),
+);
+
+const Assessment = named(
+  "Assessment",
+  z
+    .object({
+      input: ProjectInput,
+      hazards: z.array(HazardResult).length(HAZARD_IDS.length),
+      overall: z.discriminatedUnion("status", [
+        z
+          .object({
+            status: z.literal("available"),
+            hazard: z.enum(HAZARD_IDS),
+            score: z.number().int().min(1).max(100),
+            band: z.enum(RISK_BAND_IDS),
+            partial: z.boolean(),
+          })
+          .strict(),
+        z.object({ status: z.literal("unavailable") }).strict(),
+      ]),
+    })
+    .strict(),
+);
+
+const ResultSnapshot = named(
+  "ResultSnapshot",
+  z
+    .object({
+      assessment: Assessment,
+      scenarioSweep: z
+        .object(Object.fromEntries(HORIZONS.map((y) => [y, Assessment])) as Record<(typeof HORIZONS)[number], typeof Assessment>)
+        .strict(),
+      interventionComparison: z
+        .object({
+          before: Assessment,
+          after: Assessment,
+          comparisons: z.array(z.object({ hazard: z.enum(HAZARD_IDS), before: HazardResult, after: HazardResult }).strict()),
+          changes: z.array(
+            z
+              .object({ hazard: z.enum(HAZARD_IDS), characteristic: z.enum(CHARACTERISTIC_IDS), from: z.string(), to: z.string() })
+              .strict(),
+          ),
+        })
+        .strict(),
+    })
+    .strict(),
+);
+
+const savedProjectShape = {
+  id: z.uuid(),
+  input: ProjectInput,
+  appliedHazards: AppliedHazards,
+  createdAt: z.iso.datetime(),
+  savedAt: z.iso.datetime(),
+  datasetVersion: z.string(),
+  liveDatasetVersion: z.string().nullable(),
+  result: ResultSnapshot,
+  disclaimer: z.string().min(1),
+};
+
+export const SavedProject = named("SavedProject", z.object(savedProjectShape).strict());
+
+export const CreatedProject = named(
+  "CreatedProject",
+  z.object({ ...savedProjectShape, editToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict(),
+  "The edit token is returned once, here. Send it as Authorization: Bearer <token> to change or delete the project.",
+);
+
+// ---------------------------------------------------------------------------
 // Endpoints
 // ---------------------------------------------------------------------------
 
@@ -304,6 +428,63 @@ export const ENDPOINTS: EndpointContract[] = [
       500: error("Preview and development: the forced error"),
     },
   },
+  {
+    method: "POST",
+    path: "/api/v1/projects",
+    routeFile: "app/api/v1/projects/route.ts",
+    summary: "Save a new project. The server validates the input and calculates the result with the live dataset.",
+    requestBody: SaveRequest,
+    responses: {
+      201: { description: "Saved", body: success(CreatedProject) },
+      400: error("The body is not a JSON object, or has unknown fields"),
+      413: error("The body is too large"),
+      415: error("The body is not application/json"),
+      422: error("The input is invalid; fields gives the same messages the form shows"),
+      503: error("No live dataset version"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v1/projects/{id}",
+    routeFile: "app/api/v1/projects/[id]/route.ts",
+    summary: "A saved project and its stored result. Anyone with the link can view it.",
+    responses: {
+      200: { description: "The project", body: success(SavedProject) },
+      404: error("No such project (a malformed id is answered the same way)"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "PUT",
+    path: "/api/v1/projects/{id}",
+    routeFile: "app/api/v1/projects/[id]/route.ts",
+    summary: "Save changes. Needs Authorization: Bearer <edit token>. Recalculates with the live dataset.",
+    requestBody: SaveRequest,
+    responses: {
+      200: { description: "Saved", body: success(SavedProject) },
+      400: error("The body is not a JSON object, or has unknown fields"),
+      403: error("Missing or wrong edit token"),
+      404: error("No such project"),
+      413: error("The body is too large"),
+      415: error("The body is not application/json"),
+      422: error("The input is invalid"),
+      503: error("No live dataset version"),
+      500: error("Unexpected server error"),
+    },
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/projects/{id}",
+    routeFile: "app/api/v1/projects/[id]/route.ts",
+    summary: "Delete a project and its results. Needs Authorization: Bearer <edit token>.",
+    responses: {
+      204: { description: "Deleted", body: null },
+      403: error("Missing or wrong edit token"),
+      404: error("No such project"),
+      500: error("Unexpected server error"),
+    },
+  },
 ];
 
 /** Any other /api path, any method (app/api/[...path]/route.ts). */
@@ -354,6 +535,13 @@ export function buildOpenApi(): Record<string, unknown> {
         : { description: r.description };
     }
     const operation: Record<string, unknown> = { summary: ep.summary, responses };
+    const pathParams = [...ep.path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
+      name,
+      in: "path",
+      required: true,
+      schema: { type: "string", format: "uuid" },
+    }));
+    if (pathParams.length) operation.parameters = pathParams;
     if (ep.query) {
       operation.parameters = Object.entries(ep.query).map(([name, q]) => ({
         name,

@@ -30,10 +30,12 @@ Keep live results in the browser, load reference data from the API, and let user
 ## Acceptance criteria
 - [ ] The screen matches the mockup for the demo project on desktop and at 390 px.
 - [ ] Editing the form makes no network request; results update instantly.
-- [ ] A saved project reopens with identical results and the same applied interventions.
-- [ ] The synthetic-data notice is always visible.
+- [x] A saved project reopens with identical results and the same applied interventions.
+- [x] The synthetic-data notice is always visible.
 - [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 - [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
+
+**Status (3 December 2026).** Built: `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/{id}`, the Save button with saving, saved (with link), failed and offline states (mockups 9, 10), and the saved-project page `/p/{id}` (mockup 11) with view only, Edit for the browser that saved it, Make a copy, and the older-dataset notice with Recalculate. The remaining boxes are ticked after checking the Vercel preview on desktop and at 390 px.
 
 ## Depends on
 #5, #6, #7, #21, #22

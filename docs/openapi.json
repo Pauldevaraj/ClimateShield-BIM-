@@ -240,6 +240,328 @@
           }
         }
       }
+    },
+    "/api/v1/projects": {
+      "post": {
+        "summary": "Save a new project. The server validates the input and calculates the result with the live dataset.",
+        "responses": {
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedProjectEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a JSON object, or has unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cross-origin write (middleware.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The input is invalid; fields gives the same messages the form shows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No live dataset version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{id}": {
+      "get": {
+        "summary": "A saved project and its stored result. Anyone with the link can view it.",
+        "responses": {
+          "200": {
+            "description": "The project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProjectEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project (a malformed id is answered the same way)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "put": {
+        "summary": "Save changes. Needs Authorization: Bearer <edit token>. Recalculates with the live dataset.",
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProjectEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a JSON object, or has unknown fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cross-origin write (middleware.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The input is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No live dataset version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRequest"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a project and its results. Needs Authorization: Bearer <edit token>.",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "403": {
+            "description": "A cross-origin write (middleware.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1313,6 +1635,587 @@
         ],
         "additionalProperties": false
       },
+      "ProjectInput": {
+        "type": "object",
+        "properties": {
+          "projectName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "location": {
+            "type": "string",
+            "enum": [
+              "shah-alam",
+              "putrajaya",
+              "kota-bharu",
+              "johor-bahru",
+              "george-town"
+            ]
+          },
+          "buildingType": {
+            "type": "string",
+            "enum": [
+              "government-office",
+              "school",
+              "healthcare-facility"
+            ]
+          },
+          "designLifespan": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 25
+              },
+              {
+                "type": "number",
+                "const": 50
+              },
+              {
+                "type": "number",
+                "const": 75
+              }
+            ]
+          },
+          "horizon": {
+            "type": "string",
+            "enum": [
+              "2026",
+              "2030",
+              "2050",
+              "2075"
+            ]
+          },
+          "characteristics": {
+            "type": "object",
+            "properties": {
+              "floorElevation": {
+                "type": "string"
+              },
+              "drainageAdequacy": {
+                "type": "string"
+              },
+              "roofWindResistance": {
+                "type": "string"
+              },
+              "thermalEnvelope": {
+                "type": "string"
+              },
+              "moistureResistance": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "floorElevation",
+              "drainageAdequacy",
+              "roofWindResistance",
+              "thermalEnvelope",
+              "moistureResistance"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "projectName",
+          "location",
+          "buildingType",
+          "designLifespan",
+          "horizon",
+          "characteristics"
+        ],
+        "additionalProperties": false
+      },
+      "SaveRequest": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/ProjectInput"
+          },
+          "appliedHazards": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "extreme-rainfall",
+                "flooding",
+                "extreme-heat",
+                "humidity",
+                "strong-winds"
+              ]
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "HazardResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "available"
+              },
+              "hazard": {
+                "type": "string",
+                "enum": [
+                  "extreme-rainfall",
+                  "flooding",
+                  "extreme-heat",
+                  "humidity",
+                  "strong-winds"
+                ]
+              },
+              "severity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "exposure": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "vulnerability": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "rawRisk": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 125
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "band": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "moderate",
+                  "high",
+                  "very-high"
+                ]
+              },
+              "characteristic": {
+                "type": "string",
+                "enum": [
+                  "floorElevation",
+                  "drainageAdequacy",
+                  "roofWindResistance",
+                  "thermalEnvelope",
+                  "moistureResistance"
+                ]
+              },
+              "characteristicOption": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "hazard",
+              "severity",
+              "exposure",
+              "vulnerability",
+              "rawRisk",
+              "score",
+              "band",
+              "characteristic",
+              "characteristicOption"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "unavailable"
+              },
+              "hazard": {
+                "type": "string",
+                "enum": [
+                  "extreme-rainfall",
+                  "flooding",
+                  "extreme-heat",
+                  "humidity",
+                  "strong-winds"
+                ]
+              },
+              "missing": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "severity",
+                    "exposure",
+                    "vulnerability"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "status",
+              "hazard",
+              "missing"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "Assessment": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/ProjectInput"
+          },
+          "hazards": {
+            "minItems": 5,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HazardResult"
+            }
+          },
+          "overall": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "const": "available"
+                  },
+                  "hazard": {
+                    "type": "string",
+                    "enum": [
+                      "extreme-rainfall",
+                      "flooding",
+                      "extreme-heat",
+                      "humidity",
+                      "strong-winds"
+                    ]
+                  },
+                  "score": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "band": {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "moderate",
+                      "high",
+                      "very-high"
+                    ]
+                  },
+                  "partial": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "status",
+                  "hazard",
+                  "score",
+                  "band",
+                  "partial"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "const": "unavailable"
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "hazards",
+          "overall"
+        ],
+        "additionalProperties": false
+      },
+      "ResultSnapshot": {
+        "type": "object",
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/Assessment"
+          },
+          "scenarioSweep": {
+            "type": "object",
+            "properties": {
+              "2026": {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              "2030": {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              "2050": {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              "2075": {
+                "$ref": "#/components/schemas/Assessment"
+              }
+            },
+            "required": [
+              "2026",
+              "2030",
+              "2050",
+              "2075"
+            ],
+            "additionalProperties": false
+          },
+          "interventionComparison": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              "after": {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              "comparisons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "hazard": {
+                      "type": "string",
+                      "enum": [
+                        "extreme-rainfall",
+                        "flooding",
+                        "extreme-heat",
+                        "humidity",
+                        "strong-winds"
+                      ]
+                    },
+                    "before": {
+                      "$ref": "#/components/schemas/HazardResult"
+                    },
+                    "after": {
+                      "$ref": "#/components/schemas/HazardResult"
+                    }
+                  },
+                  "required": [
+                    "hazard",
+                    "before",
+                    "after"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "hazard": {
+                      "type": "string",
+                      "enum": [
+                        "extreme-rainfall",
+                        "flooding",
+                        "extreme-heat",
+                        "humidity",
+                        "strong-winds"
+                      ]
+                    },
+                    "characteristic": {
+                      "type": "string",
+                      "enum": [
+                        "floorElevation",
+                        "drainageAdequacy",
+                        "roofWindResistance",
+                        "thermalEnvelope",
+                        "moistureResistance"
+                      ]
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "hazard",
+                    "characteristic",
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "before",
+              "after",
+              "comparisons",
+              "changes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assessment",
+          "scenarioSweep",
+          "interventionComparison"
+        ],
+        "additionalProperties": false
+      },
+      "SavedProject": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ProjectInput"
+          },
+          "appliedHazards": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "extreme-rainfall",
+                "flooding",
+                "extreme-heat",
+                "humidity",
+                "strong-winds"
+              ]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "datasetVersion": {
+            "type": "string"
+          },
+          "liveDatasetVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultSnapshot"
+          },
+          "disclaimer": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "input",
+          "appliedHazards",
+          "createdAt",
+          "savedAt",
+          "datasetVersion",
+          "liveDatasetVersion",
+          "result",
+          "disclaimer"
+        ],
+        "additionalProperties": false
+      },
+      "CreatedProject": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "input": {
+            "$ref": "#/components/schemas/ProjectInput"
+          },
+          "appliedHazards": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "extreme-rainfall",
+                "flooding",
+                "extreme-heat",
+                "humidity",
+                "strong-winds"
+              ]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "datasetVersion": {
+            "type": "string"
+          },
+          "liveDatasetVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultSnapshot"
+          },
+          "disclaimer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "editToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "id",
+          "input",
+          "appliedHazards",
+          "createdAt",
+          "savedAt",
+          "datasetVersion",
+          "liveDatasetVersion",
+          "result",
+          "disclaimer",
+          "editToken"
+        ],
+        "additionalProperties": false
+      },
       "HealthResponseEnvelope": {
         "type": "object",
         "properties": {
@@ -1342,6 +2245,30 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ClientErrorAccepted"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CreatedProjectEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedProject"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "SavedProjectEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SavedProject"
           }
         },
         "required": [

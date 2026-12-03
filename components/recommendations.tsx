@@ -13,6 +13,8 @@ interface RecommendationsProps {
   scenario: InterventionScenario;
   applied: HazardId[];
   onToggle: (hazard: HazardId) => void;
+  /** A saved project opened from a link: shows what was applied, without changing it. */
+  readOnly?: boolean;
 }
 
 /** Plain-English reason an intervention is not offered. */
@@ -165,7 +167,14 @@ function BeforeAfter({ scenario }: { scenario: InterventionScenario }) {
   );
 }
 
-export function Recommendations({ recommendations, assessment, scenario, applied, onToggle }: RecommendationsProps) {
+export function Recommendations({
+  recommendations,
+  assessment,
+  scenario,
+  applied,
+  onToggle,
+  readOnly = false,
+}: RecommendationsProps) {
   const {
     data: { vulnerability: vulnerabilityRules },
     hazardLabel,
@@ -240,7 +249,8 @@ export function Recommendations({ recommendations, assessment, scenario, applied
                   htmlFor={checkboxId}
                   className={cn(
                     "col-start-2 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-md border border-teal/40 px-3 text-sm font-semibold text-teal-800 sm:col-start-3",
-                    !r.canImprove && "cursor-not-allowed opacity-60",
+                    (!r.canImprove || readOnly) && "cursor-not-allowed",
+                    !r.canImprove && "opacity-60",
                   )}
                 >
                   <input
@@ -248,7 +258,7 @@ export function Recommendations({ recommendations, assessment, scenario, applied
                     type="checkbox"
                     className="size-4 accent-teal"
                     checked={isApplied && r.canImprove}
-                    disabled={!r.canImprove}
+                    disabled={!r.canImprove || readOnly}
                     aria-describedby={
                       !r.canImprove && r.blockedReason !== "best-category" ? `${checkboxId}-reason` : undefined
                     }

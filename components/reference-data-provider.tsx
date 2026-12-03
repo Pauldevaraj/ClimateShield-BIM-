@@ -30,8 +30,11 @@ const ReferenceDataContext = createContext<ReferenceDataContextValue>(contextVal
  * Loads the live reference data once on page load. The first render (and the
  * prerendered HTML) uses the bundled copy, so the page works offline and
  * renders the same before and after the request.
+ *
+ * With `version`, loads that dataset version instead of the live one (a saved
+ * project shown with the data it was assessed with).
  */
-export function ReferenceDataProvider({ children }: { children: ReactNode }) {
+export function ReferenceDataProvider({ children, version }: { children: ReactNode; version?: string }) {
   const [state, setState] = useState<{ data: ReferenceData; status: ReferenceDataStatus }>({
     data: BUNDLED_REFERENCE_DATA,
     status: "bundled",
@@ -46,7 +49,8 @@ export function ReferenceDataProvider({ children }: { children: ReactNode }) {
     }, REFERENCE_DATA_TIMEOUT_MS);
     (async () => {
       try {
-        const res = await fetch(REFERENCE_DATA_URL, { signal: controller.signal, headers: { accept: "application/json" } });
+        const url = version ? `${REFERENCE_DATA_URL}?version=${encodeURIComponent(version)}` : REFERENCE_DATA_URL;
+        const res = await fetch(url, { signal: controller.signal, headers: { accept: "application/json" } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const body: unknown = await res.json();
         const data = parseReferenceData((body as { data?: unknown } | null)?.data);
@@ -64,7 +68,7 @@ export function ReferenceDataProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, []);
+  }, [version]);
 
   const value = useMemo(() => contextValue(state.data, state.status), [state]);
   return <ReferenceDataContext.Provider value={value}>{children}</ReferenceDataContext.Provider>;

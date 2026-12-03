@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Pencil, ShieldCheck } from "lucide-react";
 import { AssumptionsPanel } from "@/components/assumptions-panel";
 import { ProjectForm, type FormDraft } from "@/components/project-form";
@@ -8,9 +9,18 @@ import { ReferenceDataProvider, useReferenceData } from "@/components/reference-
 import { Recommendations } from "@/components/recommendations";
 import { RiskDashboard } from "@/components/risk-dashboard";
 import { ScenarioChart } from "@/components/scenario-chart";
+import { OfflineBanner, SaveBar, useOnline, type SaveStatus } from "@/components/save-bar";
 import { DEMO_PROJECT } from "@/lib/demo-project";
 import { buildRecommendations, compareInterventions } from "@/lib/recommendations";
 import { assessAcrossHorizons, assessProject } from "@/lib/risk-engine";
+import {
+  createProject,
+  projectPath,
+  rememberEditToken,
+  updateProject,
+  type SaveRequest,
+  type SavedProject,
+} from "@/lib/project-api";
 import { validateProjectInput } from "@/lib/schema";
 import type { HazardId, ProjectInput } from "@/lib/types";
 
@@ -29,11 +39,72 @@ function toDraft(input: ProjectInput): FormDraft {
 }
 
 /** The page: the screen below, with the live reference data (ticket 19). */
-export function ClimateShieldApp() {
+export function ClimateShieldApp({ initial }: { initial?: EditableProject }) {
   return (
     <ReferenceDataProvider>
-      <ClimateShieldScreen />
+      <ClimateShieldScreen initial={initial} />
     </ReferenceDataProvider>
+  );
+}
+
+/**
+ * A saved project opened in the editor: by the browser that holds its edit
+ * token (saving updates it), or as a copy with no token (saving creates a new project).
+ */
+export interface EditableProject {
+  project: SavedProject;
+  editToken: string | null;
+}
+
+/** What was last saved, to tell whether there are unsaved changes. */
+interface SavedState {
+  id: string;
+  editToken: string;
+  savedAt: string;
+  datasetVersion: string;
+  request: string;
+}
+
+const requestKey = (r: SaveRequest) => JSON.stringify({ input: r.input, appliedHazards: [...r.appliedHazards].sort() });
+
+function savedStateOf({ project, editToken }: { project: SavedProject; editToken: string }): SavedState {
+  return {
+    id: project.id,
+    editToken,
+    savedAt: project.savedAt,
+    datasetVersion: project.datasetVersion,
+    request: requestKey({ input: project.input, appliedHazards: project.appliedHazards }),
+  };
+}
+
+/** Header and the always-visible synthetic-data notice, shared by every page. */
+export function AppChrome({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
+  return (
+    <div className="min-h-screen">
+      <header className="bg-navy text-white">
+        <div className="mx-auto flex min-h-16 max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <ShieldCheck className="size-7 text-teal-300" aria-hidden="true" />
+            <div>
+              <p className="text-lg font-bold leading-tight">ClimateShield BIM</p>
+              <p className="text-xs text-slate-300">Early climate-risk screening for federal building projects</p>
+            </div>
+          </Link>
+          <span className="hidden rounded-full border border-slate-500 px-3 py-1 text-xs text-slate-200 sm:inline">
+            Proof of concept · Synthetic data
+          </span>
+        </div>
+      </header>
+
+      <div role="note" className="border-b border-amber-300 bg-amber-50 text-amber-950">
+        <p className="mx-auto flex max-w-[1360px] items-start gap-2 px-4 py-2.5 text-sm font-semibold sm:items-center sm:px-8">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
+          {DISCLAIMER}
+        </p>
+      </div>
+      {banner}
+      {children}
+    </div>
   );
 }
 
@@ -42,12 +113,17 @@ export function ClimateShieldApp() {
  * Everything else is derived on each render from the pure domain functions and
  * the reference data, so results can never go stale.
  */
-function ClimateShieldScreen() {
+function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
   const {
     data: { climate: climateDataset, vulnerability: vulnerabilityRules, interventions: interventionRules },
   } = useReferenceData();
-  const [draft, setDraft] = useState<FormDraft>(() => toDraft(DEMO_PROJECT));
-  const [appliedHazards, setAppliedHazards] = useState<HazardId[]>([]);
+  const [draft, setDraft] = useState<FormDraft>(() => toDraft(initial?.project.input ?? DEMO_PROJECT));
+  const [appliedHazards, setAppliedHazards] = useState<HazardId[]>(() => initial?.project.appliedHazards ?? []);
+  const [saved, setSaved] = useState<SavedState | null>(() =>
+    initial?.editToken ? savedStateOf({ project: initial.project, editToken: initial.editToken }) : null,
+  );
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
+  const online = useOnline();
   const [inputsOpenOnMobile, setInputsOpenOnMobile] = useState(false);
 
   const validation = useMemo(() => validateProjectInput(draft, vulnerabilityRules), [draft, vulnerabilityRules]);
@@ -66,6 +142,28 @@ function ClimateShieldScreen() {
 
   const errors = validation.ok ? {} : validation.errors;
 
+  const current: SaveRequest | null = input ? { input, appliedHazards } : null;
+  const dirty = current !== null && saved !== null && requestKey(current) !== saved.request;
+
+  /** Saves on the server, which recalculates with the live dataset. Nothing is sent while editing. */
+  const save = async () => {
+    if (!current) return;
+    setSaveStatus({ state: "saving" });
+    const result = saved ? await updateProject(saved.id, saved.editToken, current) : await createProject(current);
+    if (!result.ok) {
+      setSaveStatus({ state: "failed", failure: result.failure });
+      return;
+    }
+    const project = result.value;
+    const editToken = "editToken" in project ? (project.editToken as string) : saved!.editToken;
+    if (!saved) {
+      rememberEditToken(project.id, editToken);
+      window.history.replaceState(null, "", projectPath(project.id));
+    }
+    setSaved(savedStateOf({ project, editToken }));
+    setSaveStatus({ state: "saved" });
+  };
+
   const reset = () => {
     setDraft(toDraft(DEMO_PROJECT));
     setAppliedHazards([]);
@@ -78,29 +176,7 @@ function ClimateShieldScreen() {
   const buildingType = vulnerabilityRules.buildingTypes.find((b) => b.id === draft.buildingType);
 
   return (
-    <div className="min-h-screen">
-      <header className="bg-navy text-white">
-        <div className="mx-auto flex min-h-16 max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="size-7 text-teal-300" aria-hidden="true" />
-            <div>
-              <p className="text-lg font-bold leading-tight">ClimateShield BIM</p>
-              <p className="text-xs text-slate-300">Early climate-risk screening for federal building projects</p>
-            </div>
-          </div>
-          <span className="hidden rounded-full border border-slate-500 px-3 py-1 text-xs text-slate-200 sm:inline">
-            Proof of concept · Synthetic data
-          </span>
-        </div>
-      </header>
-
-      <div role="note" className="border-b border-amber-300 bg-amber-50 text-amber-950">
-        <p className="mx-auto flex max-w-[1360px] items-start gap-2 px-4 py-2.5 text-sm font-semibold sm:items-center sm:px-8">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
-          {DISCLAIMER}
-        </p>
-      </div>
-
+    <AppChrome banner={online ? null : <OfflineBanner />}>
       <main className="mx-auto max-w-[1360px] px-4 py-6 sm:px-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* Mobile-only summary of the inputs; the full form is collapsible below lg. */}
@@ -144,6 +220,22 @@ function ClimateShieldScreen() {
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-5">
+            <SaveBar
+              projectName={draft.projectName}
+              saved={
+                saved && {
+                  savedAt: saved.savedAt,
+                  datasetVersion: saved.datasetVersion,
+                  url: typeof window === "undefined" ? projectPath(saved.id) : `${window.location.origin}${projectPath(saved.id)}`,
+                }
+              }
+              dirty={dirty}
+              canSave={current !== null}
+              online={online}
+              status={saveStatus}
+              onSave={save}
+            />
+
             <nav
               aria-label="Results sections"
               className="sticky top-0 z-10 -mx-4 grid grid-cols-3 gap-1.5 bg-background/95 px-4 py-2 backdrop-blur lg:hidden"
@@ -201,6 +293,6 @@ function ClimateShieldScreen() {
           </div>
         </div>
       </main>
-    </div>
+    </AppChrome>
   );
 }
