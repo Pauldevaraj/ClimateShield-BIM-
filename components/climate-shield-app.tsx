@@ -22,7 +22,7 @@ import {
   type SavedProject,
 } from "@/lib/project-api";
 import { validateProjectInput } from "@/lib/schema";
-import type { HazardId, ProjectInput } from "@/lib/types";
+import { CHARACTERISTIC_IDS, type HazardId, type ProjectInput, type ValidationErrors } from "@/lib/types";
 
 export const DISCLAIMER =
   "Demonstration only — synthetic data and unvalidated screening methodology. Not for engineering design or statutory approval.";
@@ -63,6 +63,20 @@ interface SavedState {
   savedAt: string;
   datasetVersion: string;
   request: string;
+}
+
+const FORM_FIELDS = new Set<string>([
+  "projectName",
+  "location",
+  "buildingType",
+  "designLifespan",
+  "horizon",
+  ...CHARACTERISTIC_IDS,
+]);
+
+/** The server's 422 fields that name a form input (same keys and words as the form, ticket 05). */
+export function formErrors(fields: Record<string, string>): ValidationErrors {
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => FORM_FIELDS.has(key))) as ValidationErrors;
 }
 
 const requestKey = (r: SaveRequest) => JSON.stringify({ input: r.input, appliedHazards: [...r.appliedHazards].sort() });
@@ -123,6 +137,8 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
     initial?.editToken ? savedStateOf({ project: initial.project, editToken: initial.editToken }) : null,
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
+  /** Per-field errors from a 422 on save (ticket 11), shown on the same inputs until the user edits. */
+  const [serverErrors, setServerErrors] = useState<ValidationErrors>({});
   const online = useOnline();
   const [inputsOpenOnMobile, setInputsOpenOnMobile] = useState(false);
 
@@ -140,7 +156,12 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
     };
   }, [input, appliedHazards, climateDataset, vulnerabilityRules, interventionRules]);
 
-  const errors = validation.ok ? {} : validation.errors;
+  const errors: ValidationErrors = { ...serverErrors, ...(validation.ok ? {} : validation.errors) };
+  const hasErrors = Object.keys(errors).length > 0;
+  const editDraft = (next: FormDraft) => {
+    setServerErrors({});
+    setDraft(next);
+  };
 
   const current: SaveRequest | null = input ? { input, appliedHazards } : null;
   const dirty = current !== null && saved !== null && requestKey(current) !== saved.request;
@@ -151,6 +172,7 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
     setSaveStatus({ state: "saving" });
     const result = saved ? await updateProject(saved.id, saved.editToken, current) : await createProject(current);
     if (!result.ok) {
+      if (result.failure.kind === "validation") setServerErrors(formErrors(result.failure.fields));
       setSaveStatus({ state: "failed", failure: result.failure });
       return;
     }
@@ -207,16 +229,16 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
                   </span>
                 ))}
             </div>
-            {!validation.ok && (
+            {hasErrors && (
               <p className="mt-2 text-sm font-semibold text-destructive">Some inputs need attention.</p>
             )}
           </section>
 
           <div
             id="project-form"
-            className={`${inputsOpenOnMobile || !validation.ok ? "block" : "hidden"} w-full lg:block lg:max-w-[400px] lg:shrink-0`}
+            className={`${inputsOpenOnMobile || hasErrors ? "block" : "hidden"} w-full lg:block lg:max-w-[400px] lg:shrink-0`}
           >
-            <ProjectForm draft={draft} errors={errors} onChange={setDraft} onReset={reset} />
+            <ProjectForm draft={draft} errors={errors} onChange={editDraft} onReset={reset} />
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-5">

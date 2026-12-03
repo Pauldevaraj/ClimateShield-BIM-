@@ -24,9 +24,11 @@ Keep interventions live in the browser and save the applied interventions and be
 
 ## Acceptance criteria
 - [ ] Before/after values for the demo project match the mockups on desktop and mobile.
-- [ ] Interventions are shown as an assumed category change, not a claimed % reduction (D8).
+- [x] Interventions are shown as an assumed category change, not a claimed % reduction (D8).
 - [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 - [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
+
+**Status (3 December 2026).** The backend part is built: `calculateSnapshot` (lib/snapshot.ts) stores it with every save, tested in tests/snapshot.test.ts, tests/parity.test.ts and tests/api/projects.test.ts. The screen already matched its mockup in the MVP; the remaining boxes are ticked after checking the preview.
 
 ## Depends on
 #9

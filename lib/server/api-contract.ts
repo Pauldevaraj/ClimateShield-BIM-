@@ -306,11 +306,57 @@ const Assessment = named(
     .strict(),
 );
 
+const Recommendation = named(
+  "Recommendation",
+  z
+    .object({
+      rank: z.number().int().min(1),
+      hazard: z.enum(HAZARD_IDS),
+      score: z.number().int().min(1).max(100),
+      band: z.enum(RISK_BAND_IDS),
+      rule: InterventionRules.shape.rules.element,
+      currentOption: z.string(),
+      proposedOption: z.string(),
+      canImprove: z.boolean(),
+      vulnerabilityBefore: ordinal.nullable(),
+      vulnerabilityAfter: ordinal.nullable(),
+      blockedReason: z.enum(["best-category", "criticality-cap", "unavailable"]).nullable(),
+    })
+    .strict(),
+);
+
+const SnapshotExplanation = named(
+  "SnapshotExplanation",
+  z
+    .object({
+      datasetVersion: z.string(),
+      datasetStatus: z.literal("synthetic-demonstration"),
+      criticalityAdjustment: z.number().int().min(0).max(1),
+      locationProvenance: z.string(),
+      hazards: z
+        .array(
+          z
+            .object({
+              hazard: z.enum(HAZARD_IDS),
+              characteristic: z.enum(CHARACTERISTIC_IDS),
+              option: z.string().nullable(),
+              baseVulnerability: ordinal.nullable(),
+            })
+            .strict(),
+        )
+        .length(HAZARD_IDS.length),
+    })
+    .strict(),
+);
+
 const ResultSnapshot = named(
   "ResultSnapshot",
   z
     .object({
       assessment: Assessment,
+      designLifeEndYear: z.number().int().min(2026),
+      recommendations: z.array(Recommendation),
+      explanation: SnapshotExplanation,
       scenarioSweep: z
         .object(Object.fromEntries(HORIZONS.map((y) => [y, Assessment])) as Record<(typeof HORIZONS)[number], typeof Assessment>)
         .strict(),

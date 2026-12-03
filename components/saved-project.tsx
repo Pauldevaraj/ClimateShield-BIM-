@@ -123,9 +123,10 @@ function SavedProjectView({ project, canEdit, onEdit, onCopy }: ViewProps) {
     data: { vulnerability, interventions },
   } = useReferenceData();
   const { result } = project;
+  // Stored with the result since tickets 08–12; rebuilt from the saved version's rules for older saves.
   const recommendations = useMemo(
-    () => buildRecommendations(result.assessment, interventions, vulnerability),
-    [result.assessment, interventions, vulnerability],
+    () => result.recommendations ?? buildRecommendations(result.assessment, interventions, vulnerability),
+    [result.recommendations, result.assessment, interventions, vulnerability],
   );
   const olderDataset =
     project.liveDatasetVersion !== null && project.liveDatasetVersion !== project.datasetVersion
