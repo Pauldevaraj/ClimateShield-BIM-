@@ -26,20 +26,13 @@ import {
   type OverallPriority,
   type ProjectInput,
   type RiskBand,
+  type RiskBandDefinition,
   type ValidationErrors,
   type ValidationResult,
   type VulnerabilityRules,
 } from "@/lib/types";
 
 export const MAX_RAW_RISK = 125;
-
-/** Provisional bands on the 0–100 scale (inclusive upper bounds). */
-export const RISK_BANDS: { band: RiskBand; label: string; min: number; max: number }[] = [
-  { band: "low", label: "Low", min: 0, max: 20 },
-  { band: "moderate", label: "Moderate", min: 21, max: 40 },
-  { band: "high", label: "High", min: 41, max: 60 },
-  { band: "very-high", label: "Very High", min: 61, max: 100 },
-];
 
 export function isOrdinal(value: unknown): value is Ordinal {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5;
@@ -65,18 +58,17 @@ export function calculateScore(
   return { rawRisk, score };
 }
 
-export function scoreToBand(score: number): RiskBand {
+/**
+ * Maps a 0–100 score to its band. The bands are data (`dataset.riskBands`,
+ * still provisional), checked at load to cover 0–100 with no gap or overlap.
+ */
+export function scoreToBand(score: number, bands: readonly RiskBandDefinition[]): RiskBand {
   if (!Number.isFinite(score) || score < 0 || score > 100) {
     throw new RangeError(`score must be between 0 and 100 (received ${String(score)})`);
   }
-  if (score <= 20) return "low";
-  if (score <= 40) return "moderate";
-  if (score <= 60) return "high";
-  return "very-high";
-}
-
-export function bandLabel(band: RiskBand): string {
-  return RISK_BANDS.find((b) => b.band === band)!.label;
+  const match = bands.find((b) => score >= b.min && score <= b.max);
+  if (!match) throw new RangeError(`no risk band covers score ${String(score)}`);
+  return match.band;
 }
 
 /**
@@ -131,7 +123,7 @@ export function assessHazard(
     vulnerability: vuln.vulnerability,
     rawRisk,
     score,
-    band: scoreToBand(score),
+    band: scoreToBand(score, dataset.riskBands.bands),
     characteristic: vuln.characteristic,
     characteristicOption: vuln.option,
   };

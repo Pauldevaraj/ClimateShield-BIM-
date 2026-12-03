@@ -15,6 +15,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:check": "node scripts/db-check-migrations.mjs",
+    "db:import": "tsx scripts/db-import.ts",
+    "db:promote": "tsx scripts/db-promote.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

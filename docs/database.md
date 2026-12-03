@@ -57,9 +57,9 @@ The schema is defined in TypeScript in [`lib/server/schema.ts`](../lib/server/sc
 
 | Branch | Applied | How |
 | --- | --- | --- |
-| `development` | `0000_initial_schema` (2 Dec 2026) | Applied through the Neon console tools (this cloud workspace cannot reach Neon directly), in one transaction, with the same `drizzle.__drizzle_migrations` record `db:migrate` writes, so `db:migrate` sees it as applied. |
+| `development` | `0000_initial_schema`, `0001_dataset_promotions` (2 Dec 2026) | Applied through the Neon console tools (this cloud workspace cannot reach Neon directly), each in one transaction, with the same `drizzle.__drizzle_migrations` record `db:migrate` writes, so `db:migrate` sees them as applied. |
 | `production` | Nothing yet | Migrated by the deploy pipeline (ticket 21) before the backend first ships from `main`. |
-| CI throwaway branches | Every run, once `NEON_API_KEY` is set | The `migrations` job in `.github/workflows/ci.yml` branches from production, migrates twice (the second must be a no-op), runs `tests/db`, then deletes the branch (and it expires after 2 hours regardless). |
+| CI throwaway branches | Every run, once `NEON_API_KEY` is set | The `migrations` job in `.github/workflows/ci.yml` branches from production, migrates twice (the second must be a no-op), runs `tests/db`, imports the datasets twice (the second must be unchanged) and promotes them, then deletes the branch (and it expires after 2 hours regardless). |
 
 ### Expand/contract rules
 
@@ -74,6 +74,50 @@ Never rename or drop in the same release that stops using something. A rename is
 `tests/db/schema.test.ts` fails on `DROP`, `RENAME`, `ALTER COLUMN … TYPE` or `SET NOT NULL` in any migration. A real contract migration is added to its `allowedContract` list in the same pull request, so breaking the rule is deliberate and reviewed.
 
 Enum values can be added (expand) but not removed without a contract step. Removing a value from a `lib/types.ts` tuple therefore needs a contract migration too.
+
+## Datasets
+
+The three JSON files in `data/` are imported into the database as **dataset versions** (ticket 04, architecture D13). Code: [`lib/server/datasets.ts`](../lib/server/datasets.ts).
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:import -- --dry-run` | Validates the files and prints the version and checksum. No database. CI runs this. |
+| `npm run db:import` | Validates, then imports into `DATABASE_URL` as a new version in one transaction. Does not make it live. |
+| `npm run db:promote -- <version>` | Makes that version live and records the promotion. Without a version, lists versions and recent promotions. |
+| `npm run db:import -- --dir <folder>` | Imports files from another folder (same three file names). |
+
+Both commands use `DATABASE_URL`: the app role `climateshield_app` has the rights they need, so the owner role is not required. Point it at the branch you mean to change.
+
+**Rules**
+
+- **Bad data is never imported.** The `lib/data.ts` validators (§6.3) run before any connection: the `synthetic-demonstration` guard, D4 (no characteristic used by two hazards), ordinals 1–5 or `null`, complete intervention upgrade tables, provisional risk bands covering 0–100, approximate town-centre coordinates. A field with no database column is rejected too, so nothing is silently dropped. Rejected means nothing was written.
+- **One version per content.** The checksum is SHA-256 of exactly what is stored. Importing unchanged data prints `Unchanged` and writes nothing.
+- **Bump `meta.version` in `data/climate-scenarios.json` for any data change**, in any of the three files. It is the dataset version. Changed data under an existing version is refused.
+- **Versions are never edited or deleted.** Saved assessments reference the version they used (`RESTRICT`).
+- **One live version.** New saves and the reference-data API read the live version (`getLiveDataset`); existing assessments keep theirs. Promoting is logged in `dataset_promotions` with `PROMOTED_BY` (or your OS user name) and the database role. **To roll data back, promote the previous version.**
+
+**Typical release of a data change**
+
+```bash
+npm run db:import -- --dry-run
+```
+
+```bash
+npm run db:import
+```
+
+```bash
+PROMOTED_BY="your name" npm run db:promote -- 0.3.0
+```
+
+Run them against `development` first, check a preview, then against `production`.
+
+### Where datasets are imported
+
+| Branch | Versions | Live | How |
+| --- | --- | --- | --- |
+| `development` | `0.2.0` (checksum `c8cd0eb6…`) | `0.2.0` (2 Dec 2026) | The rows `db:import` writes, applied through the Neon console tools in one transaction and checked identical to a local `db:import`; promotion recorded in `dataset_promotions`. |
+| `production` | None | None | With the first backend release (ticket 21), after migrating. |
 
 ## Restore (point-in-time)
 

@@ -331,12 +331,15 @@ The JSON files are imported statically, so they're bundled into the page with no
 - Every characteristic has options, and each option's vulnerability is an ordinal.
 - Every building type has `criticalityAdjustment` of `0` or `1`.
 - Every hazard has exactly one intervention rule. It targets that hazard's mapped characteristic, and its `upgrade` table covers every option and points only at valid options.
+- Every location has approximate town-centre `coordinates` (`precision: "approximate-town-centre"`), for the map only (#19).
+- `riskBands` is marked `provisional: true` and its four bands cover 0–100 in order with no gap or overlap. The engine takes the bands from the dataset (`scoreToBand(score, dataset.riskBands.bands)`); they are no longer constants in `lib/risk-engine.ts`.
+- Each list has exactly one entry per known id, and every label and assumption is a non-empty string.
 
 The page is prerendered during `next build`, which loads these modules, so **a malformed data edit fails the build and CI** before it can be deployed.
 
 ### 6.4 Database (post-MVP)
 
-Implemented in ticket 03 ([`lib/server/schema.ts`](./lib/server/schema.ts), migration `db/migrations/0000_initial_schema.sql`). Every dataset table is keyed by `(dataset_version_id, …)`, so each imported version is a complete, self-contained copy and old versions stay readable for the assessments that used them.
+Implemented in ticket 03 ([`lib/server/schema.ts`](./lib/server/schema.ts), migration `db/migrations/0000_initial_schema.sql`); `dataset_promotions` added in ticket 04 (`0001_dataset_promotions.sql`). Every dataset table is keyed by `(dataset_version_id, …)`, so each imported version is a complete, self-contained copy and old versions stay readable for the assessments that used them.
 
 ```mermaid
 erDiagram
@@ -355,6 +358,7 @@ erDiagram
   HAZARDS ||--|| HAZARD_CHARACTERISTICS : "1 hazard -> 1 characteristic (D4)"
   CHARACTERISTICS ||--o| HAZARD_CHARACTERISTICS : "used by at most 1 hazard"
   HAZARD_CHARACTERISTICS ||--o| INTERVENTION_RULES : "1 rule per hazard, mapped characteristic only"
+  DATASET_VERSIONS ||--o{ DATASET_PROMOTIONS : "promotion log"
   PROJECTS ||--o{ ASSESSMENTS : "one per save"
   DATASET_VERSIONS ||--o{ ASSESSMENTS : "assessed with (RESTRICT)"
 
@@ -439,6 +443,14 @@ erDiagram
     smallint min_score
     smallint max_score
   }
+  DATASET_PROMOTIONS {
+    uuid id PK
+    uuid dataset_version_id FK "RESTRICT"
+    uuid previous_dataset_version_id FK "NULL for the first"
+    text promoted_by
+    text database_role "current_user"
+    timestamptz promoted_at
+  }
   PROJECTS {
     uuid id PK "random, never sequential"
     text name "1-100 chars"
@@ -476,11 +488,11 @@ The dataset child tables also carry `dataset_version_id` (part of every primary 
 
 Exposure has its own table because it is constant across horizons (§6.1), so it is stored once per location and hazard rather than repeated per horizon. The upgrade table of an intervention rule is JSON; the import validators (ticket 04) check that it covers every option.
 
-- **Datasets are versioned and one version is live (D13).** `npm run db:import` runs the §6.3 parsers before writing; invalid data is rejected and nothing is written. `npm run db:promote <version>` makes one version live. New saves and the reference-data API use the live version; stored assessments keep theirs.
+- **Datasets are versioned and one version is live (D13).** Implemented in ticket 04 ([`lib/server/datasets.ts`](./lib/server/datasets.ts), [`docs/database.md`](./docs/database.md#datasets)). `npm run db:import` runs the §6.3 parsers before connecting; invalid data is rejected and nothing is written. A SHA-256 checksum of the stored rows makes re-importing unchanged data a no-op. `npm run db:promote -- <version>` makes one version live and records it in `dataset_promotions`. New saves and the reference-data API use the live version (`getLiveDataset`); stored assessments keep theirs. Reading a version back rebuilds the JSON shapes and runs the same parsers, so the engine receives exactly the types it uses today.
 - **Validation moves from build to import.** The §6.3 checks, including the `synthetic-demonstration` guard and the double-counting guard, still run; they now gate the import rather than the build. The bundled offline snapshot (§10.3) is still validated at build.
 - **`NULL` is the only missing value**, end to end: columns are nullable with no default, and a `NULL` reaches the engine as `null` and comes out `unavailable`.
 - **Enumerations** are constrained in the schema to match `lib/types.ts`.
-- **Moved into data:** location coordinates (for the map, #19) and `RISK_BANDS` (still provisional, §15).
+- **Moved into data:** location coordinates (approximate town-centre points, for the map, #19) and the risk bands (`riskBands` in `climate-scenarios.json`, still provisional, §15). Dataset version `0.2.0` is the first with both.
 - **Snapshots** store the full result (assessment, scenario sweep, intervention comparison) so a saved project, explanation or PDF never needs recalculating to be shown.
 - **Migrations are expand/contract** so the previous app version still works against the new schema (§12.3). Rules and workflow: [`docs/database.md`](./docs/database.md#expandcontract-rules).
 
@@ -807,7 +819,7 @@ flowchart LR
 | `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
 | Vercel project | Connect the GitHub repository in Vercel (§12.1) |
 
-**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill) and ticket 03 (#5: schema and migrations, migrated on `development`). The health endpoint reports the dataset version bundled with the app until datasets are imported (#6). 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
+**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill), ticket 03 (#5: schema and migrations, migrated on `development`) and ticket 04 (#6: dataset import, versions and promotion; `0.2.0` live on `development`). The health endpoint still reports the bundled dataset version; saves (#9) and the reference-data API (#21) are the first readers of the live version. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
 
 **Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 
@@ -841,7 +853,7 @@ The structure leaves room to grow. The post-MVP backlog (§16, [`tickets/`](./ti
 - **Validated data.** Replace the synthetic JSON with values reviewed against MetMalaysia, JPS/DID, NAHRIM and JKR, using the same types and loader. `meta.status` and provenance fields would change to say so.
 - **More locations or hazards.** Add entries to the enumerations and JSON. The validators enforce completeness.
 - **BIM attributes from models.** An IFC parser could produce the same `BuildingCharacteristics` object that the form produces today. The engine doesn't change.
-- **Stakeholder-tuned bands and aggregation.** Move `RISK_BANDS` into JSON once thresholds are reviewed.
+- **Stakeholder-tuned bands and aggregation.** The bands are now data (`riskBands`, ticket 04) but still provisional; tune them once thresholds are reviewed, then drop the `provisional` guard.
 
 ---
 
