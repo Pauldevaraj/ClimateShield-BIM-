@@ -15,6 +15,11 @@ export type AppEnv = (typeof APP_ENVS)[number];
 export interface ServerConfig {
   /** Which deployment this is. Required so a missing setup fails loudly. */
   appEnv: AppEnv;
+  /**
+   * Postgres connection string for the least-privilege application role
+   * (`climateshield_app`). Secret: never log or return it.
+   */
+  databaseUrl: string;
   /** Git commit of the deployment, set automatically by Vercel. Optional. */
   commitSha: string | null;
 }
@@ -56,12 +61,21 @@ export function loadConfig(env: Env): ServerConfig {
     appEnv = rawAppEnv as AppEnv;
   }
 
-  if (problems.length > 0 || appEnv === undefined) {
+  const databaseUrl = readString(env, "DATABASE_URL");
+  if (databaseUrl === undefined) {
+    problems.push("DATABASE_URL is missing (Postgres connection string for the application role)");
+  } else if (!/^postgres(ql)?:\/\/[^\s]+$/.test(databaseUrl)) {
+    // Never echo the value: it contains a password.
+    problems.push("DATABASE_URL is not a postgres:// or postgresql:// connection string");
+  }
+
+  if (problems.length > 0 || appEnv === undefined || databaseUrl === undefined) {
     throw new ConfigError(problems);
   }
 
   return {
     appEnv,
+    databaseUrl,
     commitSha: readString(env, "VERCEL_GIT_COMMIT_SHA") ?? null,
   };
 }
