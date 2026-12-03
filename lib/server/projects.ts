@@ -121,7 +121,13 @@ export async function renameProject(db: Database, id: string, name: string): Pro
 
 /** "Copy of …", cut to the name limit. */
 export function copyName(name: string): string {
-  return `Copy of ${name}`.slice(0, PROJECT_NAME_MAX_LENGTH).trimEnd();
+  // Same limit as the form (UTF-16 length), cut between characters so an emoji is never split.
+  let copy = "";
+  for (const char of `Copy of ${name}`) {
+    if (copy.length + char.length > PROJECT_NAME_MAX_LENGTH) break;
+    copy += char;
+  }
+  return copy.trimEnd();
 }
 
 /**
@@ -195,7 +201,10 @@ export async function listProjects(
       where p.owner_id = ${ownerId}
       order by ${ORDER_BY[sort]}
       limit ${pageSize} offset ${(page - 1) * pageSize}`),
-    db.execute<{ total: number }>(sql`select count(*)::int as total from ${projects} where owner_id = ${ownerId}`),
+    // Counts what the page query can return: projects with at least one result.
+    db.execute<{ total: number }>(sql`
+      select count(*)::int as total from ${projects} p
+      where p.owner_id = ${ownerId} and exists (select 1 from ${assessments} where project_id = p.id)`),
   ]);
   return {
     total: counted.rows[0]?.total ?? 0,

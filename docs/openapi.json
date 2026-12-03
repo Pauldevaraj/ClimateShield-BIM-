@@ -576,10 +576,10 @@
             "name": "page",
             "in": "query",
             "required": false,
-            "description": "Page number from 1 (default 1)",
+            "description": "Page number, 1–1000 (default 1)",
             "schema": {
               "type": "string",
-              "pattern": "^[1-9][0-9]{0,3}$"
+              "pattern": "^([1-9][0-9]{0,2}|1000)$"
             }
           },
           {

@@ -659,3 +659,14 @@ describe("POST /api/v1/projects/{id}/duplicate (ticket 14)", () => {
     expect(store.size).toBe(2);
   });
 });
+
+describe("copyName (ticket 14)", () => {
+  it("stays within the name limit without splitting an emoji", async () => {
+    const { copyName } = await vi.importActual<typeof import("@/lib/server/projects")>("@/lib/server/projects");
+    expect(copyName("Annex")).toBe("Copy of Annex");
+    const name = copyName(`${"a".repeat(91)}🏥🏥`);
+    expect(name.length).toBeLessThanOrEqual(100);
+    expect(name).toBe(`Copy of ${"a".repeat(91)}`);
+    expect(name).not.toMatch(/[\uD800-\uDBFF]$/);
+  });
+});

@@ -1,5 +1,5 @@
 // Anonymous saves: random UUID ids, read by link, edit only with the secret token (D14, ticket 20).
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   createEditToken,

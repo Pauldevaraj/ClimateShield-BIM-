@@ -138,7 +138,13 @@ function ProjectListView() {
   useEffect(() => {
     let current = true;
     fetchProjectList(sort, page, PAGE_SIZE).then((result) => {
-      if (current) setLoaded({ key, result });
+      if (!current) return;
+      // Past the end (projects were deleted elsewhere): go to the last page instead of an empty table.
+      if (result.ok && result.value.items.length === 0 && result.value.total > 0 && page > 1) {
+        setPage(Math.ceil(result.value.total / result.value.pageSize));
+        return;
+      }
+      setLoaded({ key, result });
     });
     return () => {
       current = false;
@@ -162,14 +168,41 @@ function ProjectListView() {
     }
   };
 
-  const closeDialog = () => {
+  /** After a delete the row's menu button goes away, so focus moves to the heading once the list has reloaded. */
+  const focusHeadingAfterLoad = useRef(false);
+  useEffect(() => {
+    if (loading || !focusHeadingAfterLoad.current) return;
+    focusHeadingAfterLoad.current = false;
+    document.getElementById(headingId)?.focus();
+  }, [loading, headingId]);
+
+  const closeDialog = (deleted = false) => {
     const target = dialog?.returnFocus;
     setDialog(null);
-    // The menu button is gone after a delete; then focus goes to the heading.
-    requestAnimationFrame(() => (target?.isConnected ? target : document.getElementById(headingId))?.focus());
+    if (deleted) focusHeadingAfterLoad.current = true;
+    else requestAnimationFrame(() => (target?.isConnected ? target : document.getElementById(headingId))?.focus());
   };
 
-  if (!loading && list && list.total === 0 && page === 1) return <EmptyState />;
+  const status = announcement && (
+    <p
+      role={announcement.kind === "error" ? "alert" : "status"}
+      className={cn(
+        "rounded-md border p-3 text-sm",
+        announcement.kind === "error" ? "border-red-300 bg-red-50 text-red-950" : "border-teal/40 bg-teal/5 text-teal-950",
+      )}
+    >
+      {announcement.text}
+    </p>
+  );
+
+  if (!loading && list && list.total === 0 && page === 1) {
+    return (
+      <>
+        {status}
+        <EmptyState headingId={headingId} />
+      </>
+    );
+  }
 
   return (
     <section aria-labelledby={headingId} className="rounded-lg border bg-card p-4 shadow-sm sm:p-6">
@@ -209,17 +242,7 @@ function ProjectListView() {
         </div>
       </div>
 
-      {announcement && (
-        <p
-          role={announcement.kind === "error" ? "alert" : "status"}
-          className={cn(
-            "mt-4 rounded-md border p-3 text-sm",
-            announcement.kind === "error" ? "border-red-300 bg-red-50 text-red-950" : "border-teal/40 bg-teal/5 text-teal-950",
-          )}
-        >
-          {announcement.text}
-        </p>
-      )}
+      {status && <div className="mt-4">{status}</div>}
 
       {loading && !list && (
         <p role="status" className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
@@ -281,7 +304,7 @@ function ProjectListView() {
       {dialog?.kind === "rename" && (
         <RenameDialog
           project={dialog.project}
-          onClose={closeDialog}
+          onClose={() => closeDialog()}
           onRenamed={(name) => {
             setAnnouncement({ kind: "ok", text: `Renamed to "${name}".` });
             closeDialog();
@@ -292,10 +315,10 @@ function ProjectListView() {
       {dialog?.kind === "delete" && (
         <DeleteDialog
           project={dialog.project}
-          onClose={closeDialog}
+          onClose={() => closeDialog()}
           onDeleted={() => {
             setAnnouncement({ kind: "ok", text: `Deleted "${dialog.project.name}".` });
-            closeDialog();
+            closeDialog(true);
             if (list && page > 1 && list.items.length === 1) setPage((p) => p - 1);
             else refresh();
           }}
@@ -305,10 +328,12 @@ function ProjectListView() {
   );
 }
 
-function EmptyState() {
+function EmptyState({ headingId }: { headingId: string }) {
   return (
     <section aria-labelledby="empty-title" className="rounded-lg border bg-card px-6 py-12 text-center shadow-sm">
-      <h1 className="sr-only">My projects</h1>
+      <h1 id={headingId} tabIndex={-1} className="sr-only">
+        My projects
+      </h1>
       <FolderPlus className="mx-auto size-14 text-teal" strokeWidth={1.5} aria-hidden="true" />
       <h2 id="empty-title" className="mt-3 text-xl font-bold">
         No saved projects yet
@@ -472,7 +497,14 @@ function RowButtons({
 
   const item = "flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm hover:bg-slate-100";
   return (
-    <div ref={root} className={cn("relative inline-flex gap-2", wide && "flex w-full")}>
+    <div
+      ref={root}
+      className={cn("relative inline-flex gap-2", wide && "flex w-full")}
+      onBlur={(e) => {
+        // Tabbing out of the button and its menu closes the menu.
+        if (open && !root.current?.contains(e.relatedTarget as Node | null)) setOpenMenu(null);
+      }}
+    >
       <Link href={projectPath(project.id)} className={cn(mini, wide && "flex-1")}>
         Open<span className="sr-only"> {project.name}</span>
       </Link>

@@ -587,7 +587,7 @@ export const ENDPOINTS: EndpointContract[] = [
     summary: "My projects: the signed-in user's own projects, never anyone else's or anonymous ones.",
     query: {
       sort: { description: "assessed (newest first, default), name, or priority (highest first)", pattern: "^(assessed|name|priority)$" },
-      page: { description: "Page number from 1 (default 1)", pattern: "^[1-9][0-9]{0,3}$" },
+      page: { description: "Page number, 1–1000 (default 1)", pattern: "^([1-9][0-9]{0,2}|1000)$" },
       pageSize: { description: "Projects per page, 1–50 (default 20)", pattern: "^[1-9][0-9]?$" },
     },
     responses: {
