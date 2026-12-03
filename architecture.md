@@ -2,6 +2,8 @@
 
 **Scope:** MVP proof of concept described in [`PROJECT_BRIEF.md`](./PROJECT_BRIEF.md), plus the post-MVP backend in [`tickets/`](./tickets/README.md)
 **Target:** January 2027 demonstration (MVP); post-MVP backend after approval (§16)
+**Numbering:** GitHub issue numbers (#3–#23, #31) and ticket file numbers (`tickets/01`–`23`) differ: issue #N is ticket N−2 for tickets 01–21 (for example ticket 13, accounts, is issue #15). This document uses issue numbers unless it says "ticket".
+
 **Status of this document:** describes two things:
 
 1. **The MVP as built.** Sections without a *Post-MVP* label describe the code in the repository today and what runs in production (see [§13 Implementation status](#13-implementation-status)).
@@ -52,7 +54,7 @@ flowchart LR
 | Page | Runs where | Status |
 | --- | --- | --- |
 | `/` screening page: form, overall priority, five hazard cards, score explanation, scenario chart, interventions with before/after, assumptions, persistent notice. Desktop and mobile layouts (mockup: 8 states in [`mockup/`](./mockup/index.html)) | Prerendered static HTML; all interaction in the browser | Built (MVP, frozen on `demo`) |
-| Saved project view (shareable link) | Browser, reads `/api/v1/projects/:id` | Planned (#9) |
+| Saved project view `/p/{id}` (shareable link) | Browser, reads `/api/v1/projects/:id` | Built (#9) |
 | Sign in, sign up, reset password, account, privacy notice | Browser + Neon Auth | Planned (#15) |
 | Project list | Browser, reads `/api/v1/projects` | Planned (#16) |
 | IFC upload and "check extracted attributes" | Browser upload; parsing on the server | Planned (#17) |
@@ -68,12 +70,15 @@ New screens get a mockup and sign-off before they are built (tickets #15–#19).
 | `POST /api/v1/client-errors` | Browser errors into the server logs | Built (#23) |
 | `GET /api/v1/diagnostics/error` | Forced error for monitoring checks; 404 in production | Built (#23) |
 | `/api/*` (anything else) | JSON 404 envelope | Built (#3) |
-| `GET /api/v1/reference-data[?version=]` | Live (or older) dataset for the browser | Planned (#21) |
-| `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/:id` | Save runs the engine on the server and stores the snapshot | Planned (#9) |
-| `GET /api/v1/projects` | Signed-in user's projects | Planned (#16) |
-| `GET /api/v1/assessments/:id/report.pdf` | PDF from the stored snapshot | Planned (#18) |
+| `GET /api/v1/reference-data[?version=]` | Live (or older) dataset for the browser | Built (#21) |
+| `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/:id` | Save runs the engine on the server and stores the snapshot | Built (#9) |
+| `GET /api/v1/projects` | Signed-in user's own projects only; anonymous projects are never listed | Planned (#16) |
+| Duplicate a project; claim an anonymous project into a new account (by its edit token); delete an account | Project list and accounts | Planned (#16, #15) |
+| IFC upload token, job status, confirm extracted values | Owner-only; another user's job is 404 | Planned (#17) |
+| `/api/v1/jobs/*` | Scheduled retries and deletions, called by the scheduler with a secret; 404 otherwise | Planned (ticket 23) |
+| `GET /api/v1/assessments/:id/report.pdf` | PDF from the stored snapshot; same read rule as its project | Planned (#18) |
 
-Every route returns `{ data }` or `{ error: { code, message, fields? } }` (§4.1).
+Exact paths for the planned routes are fixed in their tickets, and added here when each ticket lands (§17.9). Every route returns `{ data }` or `{ error: { code, message, fields? } }` (§4.1).
 
 ### 0.4 Tables
 
@@ -93,7 +98,7 @@ All approved in §16.3. Nothing else may be added without the owner's OK (house 
 | Vercel | Hosting, CDN, functions, previews, firewall rate limits, logs | n/a (platform) |
 | Neon | Postgres database, branches per preview, point-in-time restore | Server only |
 | Neon Auth | Sign-in (#15) | Server, plus its sign-in screens |
-| Vercel Blob (private, Singapore) | IFC upload storage (#17) | Server only |
+| Vercel Blob (private, Singapore) | IFC upload storage (#17) | Server issues a short-lived upload token; the browser uploads the file directly (client upload); only the server reads it |
 | Resend (SMTP, via Neon Auth) | Password-reset email, before accounts launch (#15) | Neon Auth only |
 | GitHub | Source of truth, CI, scheduled health check, incident issues | n/a |
 
@@ -105,7 +110,7 @@ The browser computes live results for speed, but nothing it sends is trusted:
 
 1. **Input validation** with the shared Zod schema (`lib/schema.ts`) on every write; bad input gets a 422 with field errors and nothing is written.
 2. **The stored result is recalculated on the server** with the live dataset; a score sent by the browser is never stored (D12).
-3. **Ownership:** an anonymous project is edited only with its secret edit token; after accounts, only by its owner. Another user's project returns 404, not 403, so nobody can tell it exists (D14; *proposed here, to be added to #9 and #15*).
+3. **Ownership:** an anonymous project is edited only with its secret edit token; after accounts, only by its owner. Another user's project returns 404, not 403, so nobody can tell it exists (D14; decided 3 December 2026; applies to every project, assessment, PDF and upload-job route).
 4. **Rate and size limits** on every endpoint: 429 and 413 (#22).
 5. **Dataset validation** (synthetic label, 1–5 or `NULL`, no double counting) before any import is written; only a promoted version is live (D13).
 6. **Secrets** (database URLs, auth keys) live only in server environment variables, never in the browser bundle.
@@ -943,7 +948,7 @@ flowchart LR
 | `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
 | Vercel project | Connect the GitHub repository in Vercel (§12.1) |
 
-**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill), ticket 03 (#5: schema and migrations, migrated on `development`), ticket 04 (#6: dataset import, versions and promotion; `0.2.0` live on `development`), ticket 05 (#7: shared Zod input schema for the form and the API, 422 per-field errors), ticket 06 (#8: API description in `docs/openapi.json` checked against real responses, server/browser parity tests, API tests against a CI database branch), tickets 08–12 (#10–#14: the stored snapshot adds the score explanation, design-life end year and recommendations; server 422 errors shown on the same form fields; missing data stays unavailable in snapshots), ticket 07 (#9: saving: `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/{id}` with edit tokens, the result snapshot calculated on the server by the shared `calculateSnapshot` in `lib/snapshot.ts`, the Save button states, offline banner and the saved-project page `/p/{id}`), ticket 19 (#21: `GET /api/v1/reference-data` with ETag and per-version caching; the page loads the live dataset and falls back to the bundled copy), ticket 20 (#22: Firewall rate-limit rules as code, body limits, same-origin writes, edit tokens, security headers, dependency audit in CI; [`docs/security.md`](./docs/security.md)) and ticket 21 (#23: previews migrate their own database branch in the Vercel build, owner-approved production migration workflow, rollback runbook in `docs/operations.md`, structured logs with request ids, browser error reporting, scheduled health check with incident issues). The health endpoint still reports the bundled dataset version; saves (#9) and the reference-data API (#21) are the first readers of the live version. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
+**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill), ticket 03 (#5: schema and migrations, migrated on `development`), ticket 04 (#6: dataset import, versions and promotion; `0.2.0` live on `development`), ticket 05 (#7: shared Zod input schema for the form and the API, 422 per-field errors), ticket 06 (#8: API description in `docs/openapi.json` checked against real responses, server/browser parity tests, API tests against a CI database branch), tickets 08–12 (#10–#14: the stored snapshot adds the score explanation, design-life end year and recommendations; server 422 errors shown on the same form fields; missing data stays unavailable in snapshots), ticket 07 (#9: saving: `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/{id}` with edit tokens, the result snapshot calculated on the server by the shared `calculateSnapshot` in `lib/snapshot.ts`, the Save button states, offline banner and the saved-project page `/p/{id}`), ticket 19 (#21: `GET /api/v1/reference-data` with ETag and per-version caching; the page loads the live dataset and falls back to the bundled copy), ticket 20 (#22: Firewall rate-limit rules as code, body limits, same-origin writes, edit tokens, security headers, dependency audit in CI; [`docs/security.md`](./docs/security.md)) and ticket 21 (#23: previews migrate their own database branch in the Vercel build, owner-approved production migration workflow, rollback runbook in `docs/operations.md`, structured logs with request ids, browser error reporting, scheduled health check with incident issues). The health endpoint still reports the bundled dataset version; saves (#9) and the reference-data API (#21) are the first readers of the live version. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Ticket 23 (go live: production database, switching production to `main`, scheduled jobs, open checks on closed issues) was added on 3 December 2026. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
 
 **Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 
@@ -1022,7 +1027,7 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 | Error monitoring | **Decided:** Vercel's built-in logs and observability. No third-party error-monitoring service. | #23 |
 | Extra libraries for the database tickets | **Decided (3 December 2026):** `zod` for the shared input validation (D2, #7). Development tools only, never shipped to users: `drizzle-kit` (migrations), `pg` and `@types/pg` (migration scripts and database tests), `tsx` (runs the `db:*` scripts). `main` only, never `demo`. | #5, #6, #7 |
 | Data retention period | **Decided (3 December 2026):** uploaded IFC files deleted within 24 hours of parsing (only the extracted attributes are kept); anonymous projects deleted after 12 months without an edit; an account's data deleted within 30 days of the account being deleted. Minimal data for PDPA. | #15, #17 |
-| IFC file storage | **Decided (3 December 2026):** a private Vercel Blob store in Singapore (`sin1`). Server-only access; size limit, type check and malware scan before parsing. | #17 |
+| IFC file storage | **Decided (3 December 2026):** a private Vercel Blob store in Singapore (`sin1`). Size limit, type check and malware scan before parsing. **Upload path (3 December 2026 review):** Vercel Functions accept request bodies of at most 20 MB, so a 50 MB file cannot pass through our route. The browser uploads directly to the store with a short-lived, single-file token issued by our server (Blob client upload); only the server reads files, and the store stays private. The page CSP `connect-src` adds the Blob upload host. | #17 |
 | Background jobs | **Decided (3 December 2026):** a job table in Neon. The upload route records a job and starts processing it after the response; a scheduled function retries jobs that failed or stalled. Vercel Queues not used while it is in beta. | #17 |
 | IFC parser | **Decided (3 December 2026):** `web-ifc` (open source, WebAssembly), run on the server only. Produces the same `BuildingCharacteristics` the form produces; values it cannot read stay blank. | #17 |
 | PDF generation | **Decided (3 December 2026):** `@react-pdf/renderer`, run on the server from the stored snapshot. No headless browser. | #18 |
@@ -1030,10 +1035,23 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 | Password-reset email | **Decided (3 December 2026):** Neon Auth's built-in shared sender in development and preview; Resend as Neon Auth's custom SMTP sender before accounts launch (Neon rate-limits the shared sender and recommends a custom provider for production). | #15 |
 | IFC upload size limit | **Decided (3 December 2026):** 50 MB per file; larger files are rejected with a clear message (mockup screen 22). | #17, #22 |
 | Password minimum | **Decided (3 December 2026):** at least 12 characters (mockup screens 13 and 14). | #15 |
+| Next.js version | **Decided (3 December 2026):** `main` moves to Next.js 16 so Neon Auth's supported package can be used. `demo` stays on 15.5. | #15 |
+| Map picker logic | **Decided (3 December 2026 review):** only the five pins select a location, in the browser from reference-data coordinates. Any other point shows "No data for this location". No server lookup, no nearest-location guess. | #19 |
 
 ### 16.4 Not yet placed
 
-Nothing at present. The choices listed here on 3 December 2026 (file storage, background jobs, IFC parser, PDF library, map, password-reset email, data retention) were decided the same day and moved to §16.3. Add a row here whenever a ticket needs something this document does not decide.
+The choices listed here earlier on 3 December 2026 (file storage, background jobs, IFC parser, PDF library, map, password-reset email, data retention) were decided the same day and moved to §16.3. The ticket-versus-architecture review the same day found these still open. Each is for the owner; ticket 23 tracks them.
+
+| Item | Recommendation | Ticket |
+| --- | --- | --- |
+| IFC malware scanner | None chosen. Until one is, IFC upload stays off in production. | #17, ticket 23 |
+| How scheduled jobs run (IFC retries and deletion, retention deletions) | Vercel Cron Jobs calling `/api/v1/jobs/*` with a secret; part of the approved Vercel platform, no new service. | #15, #17, ticket 23 |
+| Migrating the production database branch | Owner runs the *Migrate production database* workflow, then imports and promotes the bundled dataset, before production switches to `main`. | ticket 23 |
+| Neon API key in CI | Without it the API tests on a database branch are skipped in CI (§11.1). Owner decides whether to add it. | #8, ticket 23 |
+| Backup window before real user data | Revisit the 6-hour restore window before accounts launch. | #4, ticket 23 |
+| How IFC properties map to the five characteristics | A mapping table and a sample file in ticket 15; anything not in the table stays blank. | #17 |
+
+Add a row here whenever a ticket needs something this document does not decide.
 
 ---
 
