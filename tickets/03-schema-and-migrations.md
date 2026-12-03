@@ -23,11 +23,18 @@ Design the tables for projects, assessments and datasets, with a migration workf
 - Migrations run in CI against a throwaway branch and in the deploy pipeline against preview/production.
 
 ## Acceptance criteria
-- [ ] Migrations create the full schema on an empty database.
-- [ ] Severity/exposure columns are nullable and have no default of 0.
-- [ ] Enum constraints reject values not in `lib/types.ts`.
+- [x] Migrations create the full schema on an empty database.
+- [x] Severity/exposure columns are nullable and have no default of 0.
+- [x] Enum constraints reject values not in `lib/types.ts`.
 - [ ] Only one dataset version can be live at a time (constraint).
-- [ ] An entity-relationship diagram is added to `architecture.md` §6.
+- [x] An entity-relationship diagram is added to `architecture.md` §6.
+
+### Checked 3 December 2026 (PR #40)
+- **Full schema on an empty database:** Neon `development` (branched from the empty `production`) has migration `0000_initial_schema.sql` applied with exactly the committed file's hash, and every table in `lib/server/schema.ts` exists.
+- **Severity/exposure:** nullable, no default, in the migration and on `development`; `CHECK` allows only NULL or 1–5.
+- **Enums:** built from the `lib/types.ts` tuples; the parity test passes in CI, and `development` rejects an unknown value (`'tsunami'::hazard_id` → error 22P02).
+- **One live version (open):** the partial unique index `dataset_versions_one_live_idx` exists on `development`, but no second live version has actually been tried. The test that does it (`tests/db/constraints.db.test.ts`) only runs in the CI `migrations` job, which is skipped until the `NEON_API_KEY` secret and `NEON_PROJECT_ID` variable are added to GitHub Actions. Tick this once that job runs green.
+- **ER diagram:** `architecture.md` §6.4.
 
 ## Depends on
 #4
