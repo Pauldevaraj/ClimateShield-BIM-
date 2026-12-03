@@ -19,10 +19,10 @@ Load the three JSON datasets into the database, keep the current validation, rec
 
 ## Acceptance criteria
 - [ ] Importing the current JSON and reading it back produces objects deep-equal to what `lib/data.ts` loads today.
-- [ ] An invalid dataset (e.g. a hazard mapped to two characteristics, D4) is rejected and nothing is written.
+- [x] An invalid dataset (e.g. a hazard mapped to two characteristics, D4) is rejected and nothing is written.
 - [ ] Re-importing unchanged data does not create a duplicate version (checksum).
 - [ ] Promoting a version changes what new saves use; existing assessments keep their original version.
-- [ ] A test proves a null severity is read back as null, not 0.
+- [x] A test proves a null severity is read back as null, not 0.
 
 ## Depends on
 #5
