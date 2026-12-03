@@ -8,17 +8,22 @@
 ## Summary
 A screen listing a user's saved projects with their latest overall priority.
 
-## Design (new screens needed)
-- Project list (desktop and mobile), empty state, delete confirmation.
-- Add the screens to the ClimateShield BIM Screens canvas and `mockup/` in the existing style (Inter, navy header, synthetic-data notice) and get sign-off before building.
+## Design (approved mockups)
+- Screens: [17 · My projects](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/projects.html), [18 · My projects, empty](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/projects-empty.html), [19 · Delete confirmation](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/delete-project.html).
+- Table on desktop, stacked cards at 390 px; same header, notice and style as the demo.
 
 ## Frontend
-- List, open, rename, duplicate and delete projects; show the latest overall priority badge, when it was assessed and with which dataset version.
+- Page `/projects` (signed in only): newest first, sort by last assessed, name or highest priority; "New screening" button.
+- Each row: name, location · building type, overall priority badge (band and score, never colour alone), last assessed date, dataset version, an "older" tag when that version is no longer live, "Open" and a ⋯ menu with Rename, Duplicate and Delete….
+- Empty state (screen 18) with "Start a new screening" and "Try the demonstration project".
+- Delete dialog (screen 19): says shared links stop working; focus starts on Cancel.
 
 ## Backend
 - `GET /api/v1/projects` (signed-in user's projects) with pagination and sorting; duplicate endpoint.
 
 ## Acceptance criteria
+- [ ] My projects, the empty state and the delete dialog match mockup screens 17–19 on desktop and at 390 px.
+- [ ] Another user's project answers 404, not 403 (tested).
 - [ ] The list matches the approved design on desktop and at 390 px.
 - [ ] Opening a project shows its saved results.
 - [ ] Deleting asks for confirmation and removes the project's assessments.

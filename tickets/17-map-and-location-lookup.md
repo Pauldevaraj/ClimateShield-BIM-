@@ -8,18 +8,22 @@
 ## Summary
 Pick the project location on a map instead of a dropdown.
 
-## Design (new screens needed)
-- Map picker (desktop and mobile) that shows the five supported locations and explains what happens outside them.
-- Add the screens to the ClimateShield BIM Screens canvas and `mockup/` in the existing style (Inter, navy header, synthetic-data notice) and get sign-off before building.
+## Design (approved mockups)
+- Screens: [23 · Map location picker](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/map-picker.html), [24 · Location not covered](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/map-outside.html).
+- A simplified outline of Peninsular Malaysia drawn in the page (SVG) with the five pins; no map service, no API key, works offline (architecture §16.3).
 
 ## Frontend
-- Map component (e.g. MapLibre with an open tile source); selecting a point sets the location field. The dropdown remains as a keyboard and offline alternative.
+- Map in the Location field of the form, with the dropdown kept beside it ("The list does the same as the map, and works with a keyboard and offline").
+- Picking a pin sets the location and shows a confirmation ("Scores now use Shah Alam's synthetic climate and exposure values").
+- Tapping anywhere else shows "No data for this location" and no scores (screen 24); a nearby location's values are never borrowed.
+- Pins are buttons with labels, reachable by keyboard; the map has a text alternative.
 
 ## Backend
 - Location coordinates come from the dataset (added in #6) through reference data (#21).
 - Nearest-location lookup for a picked point; points outside coverage return 'no data for this location', never a guessed value.
 
 ## Acceptance criteria
+- [ ] The map picker and the 'no data' state match mockup screens 23–24 on desktop and at 390 px.
 - [ ] Selecting each of the five locations on the map gives the same results as the dropdown.
 - [ ] A point outside coverage shows the 'no data' message and no scores.
 - [ ] The map is usable with keyboard and at 390 px.

@@ -8,18 +8,19 @@
 ## Summary
 Export a saved assessment as a PDF report.
 
-## Design (new screens needed)
-- Report layout (A4): project details, overall priority, per-hazard scores with explanation, scenario chart, interventions, assumptions, synthetic-data disclaimer on every page.
-- Add the screens to the ClimateShield BIM Screens canvas and `mockup/` in the existing style (Inter, navy header, synthetic-data notice) and get sign-off before building.
+## Design (approved mockups)
+- Screen: [25 · PDF report (A4)](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/report.html): two A4 pages with project details, building values and their source, overall priority, hazard scores with S × E × V, scenario chart and table, interventions, assumptions, and the disclaimer and dataset version on every page.
 
 ## Frontend
-- **Export PDF** button on a saved project with progress and download (an unsaved project is saved first).
+- **Export PDF** button on a saved project (and in the My projects ⋯ menu) with progress, then download; an unsaved project is saved first.
+- Offline, the button is off with the reason (as screen 10).
 
 ## Backend
 - `GET /api/v1/assessments/:id/report.pdf` generated server-side from the stored snapshot, so the report matches what was on screen.
-- Charts: Recharts only draws in the browser, so render the scenario chart for the PDF server-side (e.g. headless browser rendering of a print route, or an SVG chart generated on the server).
+- Generated with `@react-pdf/renderer` (decided, §16.3); the scenario chart is drawn as SVG on the server, with no headless browser.
 
 ## Acceptance criteria
+- [ ] The PDF matches mockup screen 25.
 - [ ] The PDF matches the approved layout and the on-screen numbers.
 - [ ] The disclaimer and dataset version appear on every page.
 - [ ] A report for a past assessment uses that assessment's dataset version.

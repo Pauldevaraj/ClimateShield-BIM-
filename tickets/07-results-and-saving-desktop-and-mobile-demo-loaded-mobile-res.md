@@ -12,7 +12,7 @@ Keep live results in the browser, load reference data from the API, and let user
 
 ## Design
 - Mockups: [1 · Demo loaded](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/demo-loaded.html), [7 · Mobile results](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/mobile-results.html)
-- Design the new states in the same style before building them: saving, saved (with link), save failed, offline ('results still work; saving is unavailable'), and 'assessed with an older dataset version'.
+- New states, designed and approved: [9 · Save states](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/save-states.html) (saving, saved with link, save failed), [10 · Offline](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/offline.html) and [11 · Saved project, reopened](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/saved-project.html) (including 'assessed with an older dataset').
 
 ## Frontend
 - Live recalculation stays in the browser with the shared engine (D10 kept); results never wait for the network.
