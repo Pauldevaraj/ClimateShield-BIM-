@@ -82,6 +82,7 @@ Neon Postgres, schema in [`lib/server/schema.ts`](./lib/server/schema.ts), full 
 - **Reference data, versioned (built, #5, #6):** `dataset_versions` (one live), `hazards`, `horizons`, `locations`, `exposure_values`, `severity_values`, `characteristics`, `characteristic_options`, `hazard_characteristics`, `building_types`, `intervention_rules`, `risk_bands`, `dataset_promotions`.
 - **User data (built, used from #9):** `projects` (random UUID, `owner_id` empty until accounts), `assessments` (stored result snapshot plus the dataset version it used).
 - **Accounts (planned, #15):** Neon Auth's own user tables in the same database.
+- **Upload jobs (planned, #17):** one row per IFC upload: status, attempts, error, extracted attributes; the file itself lives in Vercel Blob until parsed.
 
 ### 0.5 Outside services
 
@@ -92,6 +93,8 @@ All approved in §16.3. Nothing else may be added without the owner's OK (house 
 | Vercel | Hosting, CDN, functions, previews, firewall rate limits, logs | n/a (platform) |
 | Neon | Postgres database, branches per preview, point-in-time restore | Server only |
 | Neon Auth | Sign-in (#15) | Server, plus its sign-in screens |
+| Vercel Blob (private, Singapore) | IFC upload storage (#17) | Server only |
+| Resend (SMTP, via Neon Auth) | Password-reset email, before accounts launch (#15) | Neon Auth only |
 | GitHub | Source of truth, CI, scheduled health check, incident issues | n/a |
 
 No paid API, no AI service, no live weather or climate feed. MetMalaysia, JPS/DID, NAHRIM and JKR are potential future validation sources only, never connected.
@@ -1002,21 +1005,17 @@ The rejected alternative was a feature flag on `main`. It is riskier because unf
 | Rate limiting | **Decided:** Vercel Firewall rules. | #22 |
 | Error monitoring | **Decided:** Vercel's built-in logs and observability. No third-party error-monitoring service. | #23 |
 | Extra libraries for the database tickets | **Decided (3 December 2026):** `zod` for the shared input validation (D2, #7). Development tools only, never shipped to users: `drizzle-kit` (migrations), `pg` and `@types/pg` (migration scripts and database tests), `tsx` (runs the `db:*` scripts). `main` only, never `demo`. | #5, #6, #7 |
-| Data retention period | **Open.** The project owner will decide. Needed before accounts (#15) ship. | #15 |
+| Data retention period | **Decided (3 December 2026):** uploaded IFC files deleted within 24 hours of parsing (only the extracted attributes are kept); anonymous projects deleted after 12 months without an edit; an account's data deleted within 30 days of the account being deleted. Minimal data for PDPA. | #15, #17 |
+| IFC file storage | **Decided (3 December 2026):** a private Vercel Blob store in Singapore (`sin1`). Server-only access; size limit, type check and malware scan before parsing. | #17 |
+| Background jobs | **Decided (3 December 2026):** a job table in Neon. The upload route records a job and starts processing it after the response; a scheduled function retries jobs that failed or stalled. Vercel Queues not used while it is in beta. | #17 |
+| IFC parser | **Decided (3 December 2026):** `web-ifc` (open source, WebAssembly), run on the server only. Produces the same `BuildingCharacteristics` the form produces; values it cannot read stay blank. | #17 |
+| PDF generation | **Decided (3 December 2026):** `@react-pdf/renderer`, run on the server from the stored snapshot. No headless browser. | #18 |
+| Map picker | **Decided (3 December 2026):** a static map of Peninsular Malaysia drawn in the app, with the five locations as pins. No tile service, no API key, works offline; the dropdown stays. | #19 |
+| Password-reset email | **Decided (3 December 2026):** Neon Auth's built-in shared sender in development and preview; Resend as Neon Auth's custom SMTP sender before accounts launch (Neon rate-limits the shared sender and recommends a custom provider for production). | #15 |
 
 ### 16.4 Not yet placed
 
-Things the tickets need that this architecture does not yet decide. Each needs the owner's OK before its ticket starts (house rule 7). None affects the demo.
-
-| Gap | Needed by | Why it is open |
-| --- | --- | --- |
-| File storage for IFC uploads (private, size limit, type check, malware scan) | #17 | No storage service approved yet. Vercel Blob or Neon-adjacent storage are the obvious candidates. |
-| Background job runner for IFC parsing | #17 | Parsing must not run inside a request (serverless time limits). No queue or job service approved yet. |
-| IFC parser library (e.g. web-ifc) | #17 | New library; needs approval. |
-| PDF generation library | #18 | New library; needs approval. Must render from the stored snapshot. |
-| Map library and tile source (e.g. MapLibre with an open tile source) | #19 | New library and an outside tile service; must not be needed offline. |
-| Email sending for password reset | #15 | Check whether Neon Auth sends it; otherwise an email service needs approval. |
-| Data retention period | #15, #17 | Owner decision (§16.3). |
+Nothing at present. The choices listed here on 3 December 2026 (file storage, background jobs, IFC parser, PDF library, map, password-reset email, data retention) were decided the same day and moved to §16.3. Add a row here whenever a ticket needs something this document does not decide.
 
 ---
 
