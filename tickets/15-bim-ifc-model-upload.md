@@ -8,19 +8,23 @@
 ## Summary
 Read the building characteristics from an uploaded IFC model instead of entering them by hand (architecture §15).
 
-## Design (new screens needed)
-- Upload screen, progress, and a 'Check extracted attributes' screen where the user confirms or corrects each value before assessment.
-- Add the screens to the ClimateShield BIM Screens canvas and `mockup/` in the existing style (Inter, navy header, synthetic-data notice) and get sign-off before building.
+## Design (approved mockups)
+- Screens: [20 · Upload an IFC file](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/ifc-upload.html), [21 · Check the values](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/ifc-check.html), [22 · Upload rejected](https://github.com/Pauldevaraj/ClimateShield-BIM-/blob/main/mockup/ifc-rejected.html).
+- Same style as the demo; desktop and 390 px layouts.
 
 ## Frontend
-- Upload with progress; the review screen pre-fills the form; the user can override any value.
+- Upload panel (screen 20): drag-and-drop or "Choose file", IFC2x3 or IFC4, up to 50 MB; progress steps Uploaded → Reading the model → Check the values; the user can leave the page while it reads; "Enter the values by hand instead". Needs sign-in and a connection; offline, the button is off with the reason (as screen 10).
+- Check screen (screen 21): for each of the five characteristics, what the model shows, the value to use (pre-filled when found, blank when not, never guessed) and its source, "From model" or "Entered by you". The form is filled only after the user confirms.
+- Rejected states (screen 22): wrong type, too large (shows the file size and the 50 MB limit), couldn't be read (with a reference); each offers "Choose another file" and "Enter values by hand".
 
 ## Backend
-- File storage for uploads (size limit, type check, malware scan), private by default and covered by the retention policy in #15.
-- An IFC parser (e.g. web-ifc / IfcOpenShell) run as a background job (not inside a request, because of serverless time limits) that produces the same `BuildingCharacteristics` object the form produces; the engine does not change.
+- File storage: a private Vercel Blob store in Singapore; 50 MB limit, type check and malware scan before parsing (the scanner is still to be chosen by the owner). A scheduled job deletes each file within 24 hours of being read; only the five extracted values are kept.
+- The IFC parser is `web-ifc` (decided, §16.3), run as a background job from a job table in Neon (not inside a request, because of serverless time limits) that produces the same `BuildingCharacteristics` object the form produces; the engine does not change.
 - Record which values came from the model and which were entered by hand.
 
 ## Acceptance criteria
+- [ ] The upload, check and rejected screens match mockup screens 20–22 on desktop and at 390 px.
+- [ ] Uploaded IFC files are deleted within 24 hours of being read, by a scheduled job (tested).
 - [ ] A sample IFC file produces correct characteristics for all five attributes.
 - [ ] Values the parser cannot determine are left blank for the user, never guessed.
 - [ ] Files over the limit or of the wrong type are rejected with a clear message.
