@@ -61,6 +61,21 @@ describe("scoreToBand", () => {
     expect(() => scoreToBand(101, BANDS)).toThrow(RangeError);
   });
 
+  it("keeps the dataset bands equal to the old hard-coded RISK_BANDS", () => {
+    // Copy of the RISK_BANDS constant removed from lib/risk-engine.ts in ticket 04.
+    const OLD_RISK_BANDS = [
+      { band: "low", label: "Low", min: 0, max: 20 },
+      { band: "moderate", label: "Moderate", min: 21, max: 40 },
+      { band: "high", label: "High", min: 41, max: 60 },
+      { band: "very-high", label: "Very High", min: 61, max: 100 },
+    ];
+    expect(BANDS).toEqual(OLD_RISK_BANDS);
+    for (let score = 0; score <= 100; score++) {
+      const old = OLD_RISK_BANDS.find((b) => score >= b.min && score <= b.max)!.band;
+      expect(scoreToBand(score, BANDS)).toBe(old);
+    }
+  });
+
   it("uses the bands from the dataset, not fixed thresholds", () => {
     const tuned = structuredClone(BANDS);
     tuned[0].max = 30;
