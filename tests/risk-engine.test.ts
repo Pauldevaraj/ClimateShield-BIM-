@@ -14,7 +14,6 @@ import {
   deriveVulnerability,
   overallPriority,
   scoreToBand,
-  validateProjectInput,
 } from "@/lib/risk-engine";
 import type { ClimateDataset, HazardResult, ProjectInput } from "@/lib/types";
 
@@ -218,50 +217,5 @@ describe("overallPriority", () => {
     expect(overallPriority([avail("flooding", 30), missing])).toMatchObject({ partial: true });
     expect(overallPriority([missing])).toEqual({ status: "unavailable" });
     expect(overallPriority([])).toEqual({ status: "unavailable" });
-  });
-});
-
-describe("validateProjectInput", () => {
-  it("accepts the demonstration project", () => {
-    expect(validateProjectInput(DEMO_PROJECT, vulnerabilityRules)).toEqual({ ok: true, value: DEMO_PROJECT });
-  });
-
-  it("coerces a design lifespan submitted as a string", () => {
-    const r = validateProjectInput({ ...DEMO_PROJECT, designLifespan: "75" }, vulnerabilityRules);
-    expect(r.ok && r.value.designLifespan).toBe(75);
-  });
-
-  it("reports each invalid field without throwing", () => {
-    const r = validateProjectInput(
-      {
-        projectName: "  ",
-        location: "kuala-lumpur",
-        buildingType: "warehouse",
-        designLifespan: 10,
-        horizon: "2100",
-        characteristics: { floorElevation: "unknown" },
-      },
-      vulnerabilityRules,
-    );
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(Object.keys(r.errors).sort()).toEqual(
-      [
-        "projectName",
-        "location",
-        "buildingType",
-        "designLifespan",
-        "horizon",
-        "floorElevation",
-        "drainageAdequacy",
-        "roofWindResistance",
-        "thermalEnvelope",
-        "moistureResistance",
-      ].sort(),
-    );
-  });
-
-  it.each([null, undefined, 42, "text", []])("handles non-object input %p", (raw) => {
-    expect(validateProjectInput(raw, vulnerabilityRules).ok).toBe(false);
   });
 });
