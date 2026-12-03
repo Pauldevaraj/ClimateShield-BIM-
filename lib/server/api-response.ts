@@ -7,12 +7,15 @@
  * Errors never carry stack traces, SQL or internal ids: unexpected exceptions
  * are logged on the server and the client gets a generic 500.
  */
+import { describeError, log, pathOf, requestIdFor, runWithRequestId } from "@/lib/server/log";
 
 export type ApiErrorCode =
   | "bad_request"
   | "not_found"
   | "method_not_allowed"
   | "validation_failed"
+  | "payload_too_large"
+  | "unsupported_media_type"
   | "internal_error"
   | "service_unavailable";
 
@@ -65,17 +68,43 @@ export function notFound(message = "No such API endpoint."): Response {
 
 type Handler<Args extends unknown[]> = (...args: Args) => Response | Promise<Response>;
 
+/** Same response with the request id header added (headers of some responses are read-only). */
+function withRequestId(res: Response, requestId: string): Response {
+  const headers = new Headers(res.headers);
+  headers.set("X-Request-Id", requestId);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 /**
- * Wraps a route handler so any thrown error becomes a generic 500 envelope.
- * The real error is logged server-side (Vercel logs) and never sent to the client.
+ * Wraps a route handler:
+ * - gives the request an id (Vercel's `x-vercel-id`, or a new UUID), returned
+ *   as `X-Request-Id` and added to every `log()` line written while handling it;
+ * - writes one structured log line per request (method, path without query,
+ *   status, duration);
+ * - turns any thrown error into a generic 500 envelope. The real error is
+ *   logged server-side with the request id (Vercel logs) and never sent to the client.
  */
 export function withErrorHandling<Args extends unknown[]>(handler: Handler<Args>): Handler<Args> {
   return async (...args: Args) => {
+    // Next.js passes the Request as the first argument even when the handler ignores it.
+    const request = args[0] instanceof Request ? args[0] : undefined;
+    const requestId = requestIdFor(request);
+    const started = performance.now();
+    const base = { requestId, method: request?.method, path: pathOf(request?.url) };
+
+    let res: Response;
     try {
-      return await handler(...args);
+      res = await runWithRequestId(requestId, () => handler(...args));
     } catch (error) {
-      console.error("[api] unhandled error", error);
-      return apiError(500, "internal_error", "Something went wrong on the server.");
+      log("error", "api unhandled error", { ...base, ...describeError(error) });
+      res = apiError(500, "internal_error", "Something went wrong on the server.");
     }
+
+    log(res.status >= 500 ? "error" : "info", "api request", {
+      ...base,
+      status: res.status,
+      durationMs: Math.round(performance.now() - started),
+    });
+    return withRequestId(res, requestId);
   };
 }

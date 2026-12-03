@@ -1,0 +1,129 @@
+name: Health check
+
+# Ticket 21: checks GET /api/v1/health on the backend deployment every 15 minutes.
+# When it is down (three failed attempts), opens a GitHub issue labelled
+# "incident" (or comments on the open one); GitHub also e-mails about the failed
+# run. When it is healthy again, comments and closes that issue.
+# Runbook: docs/operations.md.
+#
+# Run it by hand from the Actions tab. "simulate_down" checks an address that
+# cannot answer, to rehearse the alert end to end.
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Deployment to check (default: the HEALTH_CHECK_URL variable, else the main preview)"
+        required: false
+      simulate_down:
+        description: "Check an address that cannot answer, to rehearse the alert"
+        type: boolean
+        default: false
+  # On pull requests that change the check itself: a self-test that opens no issues.
+  pull_request:
+    paths:
+      - .github/workflows/health.yml
+      - scripts/health-check.mjs
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: health-check
+  cancel-in-progress: false
+
+env:
+  DEFAULT_URL: https://climateshield-bim-mockups-git-main-paul-bd79.vercel.app
+  ISSUE_TITLE: "Health check failing: /api/v1/health"
+
+jobs:
+  self-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A healthy deployment passes
+        run: node scripts/health-check.mjs "${{ vars.HEALTH_CHECK_URL || env.DEFAULT_URL }}"
+      - name: A deployment that cannot answer fails (this is what raises the alert)
+        env:
+          HEALTH_WAIT_MS: "1000"
+        run: |
+          if node scripts/health-check.mjs https://health-check-simulated-down.invalid; then
+            echo "::error::The check passed for an address that cannot answer."; exit 1
+          fi
+          echo "Detected as down, as expected."
+
+  health:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/health-check.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check /api/v1/health
+        id: check
+        continue-on-error: true
+        env:
+          HEALTH_URL: ${{ inputs.simulate_down && 'https://health-check-simulated-down.invalid' || inputs.url || vars.HEALTH_CHECK_URL || env.DEFAULT_URL }}
+          HEALTH_WAIT_MS: ${{ inputs.simulate_down && '1000' || '20000' }}
+        run: node scripts/health-check.mjs "$HEALTH_URL"
+
+      - name: Open or update the incident issue
+        if: steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SIMULATED: ${{ inputs.simulate_down && 'yes' || 'no' }}
+          RUNBOOK_URL: ${{ github.server_url }}/${{ github.repository }}/blob/main/docs/operations.md#when-the-health-check-alert-fires
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          gh api "repos/$repo/labels" -f name=incident -f color=B60205 \
+            -f description="Raised by the health-check workflow (ticket 21)" >/dev/null 2>&1 || true
+          now=$(date -u +%Y-%m-%dT%H:%MZ)
+          note=""
+          if [ "$SIMULATED" = "yes" ]; then note=$'\n\n_This is a rehearsal (simulate_down). Close it by hand, or the next healthy run closes it._'; fi
+          body=$(printf '**Down at %s**\n\n`%s`\n\nRun: %s\n\nWhat to do: %s\n%s' "$now" "$SUMMARY" "$RUN_URL" "$RUNBOOK_URL" "$note")
+          number=$(gh api "repos/$repo/issues?state=open&labels=incident&per_page=100" \
+            --jq "[.[] | select(.title == \"$ISSUE_TITLE\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh api "repos/$repo/issues/$number/comments" -f body="$body" >/dev/null
+            echo "::error::API is down. Commented on incident #$number."
+          else
+            number=$(gh api "repos/$repo/issues" -f title="$ISSUE_TITLE" -f body="$body" -f 'labels[]=incident' --jq .number)
+            echo "::error::API is down. Opened incident #$number."
+          fi
+          # Fail the run so GitHub's failed-workflow e-mail goes out too.
+          exit 1
+
+      - name: Close the incident issue when healthy again
+        if: steps.check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          numbers=$(gh api "repos/$repo/issues?state=open&labels=incident&per_page=100" \
+            --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number")
+          for number in $numbers; do
+            gh api "repos/$repo/issues/$number/comments" \
+              -f body="$(printf '**Healthy again at %s**\n\n`%s`' "$(date -u +%Y-%m-%dT%H:%MZ)" "$SUMMARY")" >/dev/null
+            gh api -X PATCH "repos/$repo/issues/$number" -f state=closed -f state_reason=completed >/dev/null
+            echo "Closed incident #$number."
+          done

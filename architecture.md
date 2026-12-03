@@ -777,7 +777,7 @@ flowchart LR
 - **Runtime:** Node ≥ 20. `package-lock.json` is committed and CI uses `npm ci`.
 - **Vercel:** default Next.js preset, no environment variables, no secrets. Every PR gets a preview URL for review, and `main` deploys to production.
 - **CI:** a minimal GitHub Actions workflow (`.github/workflows/ci.yml`) running `npm ci && npm run check` on push and pull request. It's recommended because Vercel builds the app but doesn't run lint or tests.
-- **Rollback:** promote a previous Vercel deployment. Data and code are versioned together, so every deployment is self-consistent.
+- **Rollback:** promote a previous Vercel deployment. *(MVP and the `demo` branch only. With the database, this rule is replaced by the three-part rollback in §12.3: data and the schema are no longer versioned with the code.)*
 
 ### 12.2 Demonstration walkthrough (target < 3 minutes)
 
@@ -802,12 +802,12 @@ flowchart LR
 ```
 
 - **Configuration:** the "no environment variables, no secrets" rule in §12.1 no longer holds. Database connection strings and auth secrets live in Vercel environment variables; the database API key for CI lives in GitHub Actions secrets; local developers use a gitignored `.env.local`. Nothing secret is committed (#4).
-- **Migrations** run before the new version takes traffic and follow expand/contract, so the previous deployment still works against the new schema (#5, #23).
-- **Rollback:** §12.1's "data and code are versioned together, so every deployment is self-consistent" is replaced by a three-part runbook (#23):
+- **Migrations** run before the new version takes traffic and follow expand/contract, so the previous deployment still works against the new schema (#5, #23). A preview's Vercel build migrates the Neon branch its own `DATABASE_URL` points at, then imports and promotes the bundled dataset, before `next build`; it refuses the production branch (`scripts/vercel-build.ts`). The production branch is migrated only by the owner-approved *Migrate production database* workflow, run before a release takes traffic. Runbook: [`docs/operations.md`](./docs/operations.md).
+- **Rollback:** §12.1's "data and code are versioned together, so every deployment is self-consistent" no longer holds. **New rule: code, data and schema are versioned separately; any previous deployment is a safe rollback because migrations are expand-only until no rollback candidate uses the old shape.** Three-part runbook in [`docs/operations.md`](./docs/operations.md#rolling-back) (#23):
   1. App: promote the previous Vercel deployment (safe because of expand/contract).
   2. Data: promote the previous dataset version (`npm run db:promote`).
   3. Database: point-in-time restore, last resort.
-- **Monitoring:** Vercel's built-in logs and observability, with no third-party service. Structured server logs with a request id and personal data left out, browser errors reported to a small API endpoint that logs them, a scheduled check of `/api/v1/health` (e.g. a GitHub Actions cron), and alerts on downtime or spikes in 5xx/429 (#23).
+- **Monitoring:** Vercel's built-in logs and observability, with no third-party service. Structured JSON server logs with a request id (`X-Request-Id`, Vercel's `x-vercel-id`) and personal data scrubbed (`lib/server/log.ts`); browser errors reported to `POST /api/v1/client-errors`, which logs them; a GitHub Actions check of `/api/v1/health` every 15 minutes that opens an `incident` issue when the API is down and closes it when it recovers. A 5xx/429 spike alert is still to do (needs a Vercel API token, and ticket 20 for 429s) (#23).
 - **Security baseline:** same-origin only, Content-Security-Policy, HSTS and related headers, rate and body-size limits, no stack traces in errors, dependency audit and secret scanning in CI (#22).
 
 ---
@@ -824,7 +824,7 @@ flowchart LR
 | `.github/workflows/ci.yml` | Runs `npm ci && npm run check` on push and pull request |
 | Vercel project | Connect the GitHub repository in Vercel (§12.1) |
 
-**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill), ticket 03 (#5: schema and migrations, migrated on `development`) and ticket 04 (#6: dataset import, versions and promotion; `0.2.0` live on `development`). The health endpoint still reports the bundled dataset version; saves (#9) and the reference-data API (#21) are the first readers of the live version. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
+**Post-MVP backlog.** In progress. Built: ticket 01 (#3: `/api/v1/health`, response envelope, typed configuration, CI smoke test), ticket 02 (#4: Neon `production` and `development` branches, least-privilege app role, Drizzle client, database health check, restore drill), ticket 03 (#5: schema and migrations, migrated on `development`) ticket 04 (#6: dataset import, versions and promotion; `0.2.0` live on `development`) and ticket 21 (#23: previews migrate their own database branch in the Vercel build, owner-approved production migration workflow, rollback runbook in `docs/operations.md`, structured logs with request ids, browser error reporting, scheduled health check with incident issues). The health endpoint still reports the bundled dataset version; saves (#9) and the reference-data API (#21) are the first readers of the live version. 21 tickets in [`tickets/`](./tickets/README.md), mirrored as GitHub issues #3–#23. Order: #20 (decisions and approval, §16) first, then foundation (#3–#8, #21–#23), then screens (#9–#14), then new features (#15–#19).
 
 **Mobile layout.** Below the `lg` breakpoint the form collapses into a summary card with an **Edit inputs** button, and a sticky Scores / Scenarios / Actions bar jumps between result sections. The form opens automatically when inputs are invalid. This refines the plain single-column order in §10.1 so that results are visible on the first screen.
 

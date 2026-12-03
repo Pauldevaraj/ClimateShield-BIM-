@@ -23,7 +23,7 @@ Hosted Postgres for the post-MVP backend (ticket 02, issue #4). Decisions: [`arc
 | `ci-ticket-03-migration-test` | `br-morning-poetry-biue0qv1` | Throwaway branch used to test ticket 03's migration and constraints. Expires on its own at 14:00 UTC on 2 December 2026. |
 | `development-before-restore-drill` | `br-rough-silence-bi8txu5v` | Kept by the restore drill below (the pre-restore state of `development`). It is now `development`'s parent, so leave it unless you reset `development` first. |
 
-**Per-preview branches.** Each Vercel preview should get its own branch created from `development`. That needs the Neon integration installed on the Vercel project (a dashboard step, see [Setup still to do](#setup-still-to-do)). Until then every preview shares `development` through the Preview `DATABASE_URL`.
+**Per-preview branches.** Each Vercel preview should get its own branch, `preview/<git branch>`, created from `development`. That needs the Neon integration installed on the Vercel project (a dashboard step, see [Setup still to do](#setup-still-to-do)). Until then every preview shares `development` through the Preview `DATABASE_URL`. Either way the preview's Vercel build migrates the branch it uses before going live (ticket 21; only the `main` preview may migrate the shared `development` branch). See [`docs/operations.md`](./operations.md#deploying).
 
 ## Roles
 
@@ -58,7 +58,8 @@ The schema is defined in TypeScript in [`lib/server/schema.ts`](../lib/server/sc
 | Branch | Applied | How |
 | --- | --- | --- |
 | `development` | `0000_initial_schema`, `0001_dataset_promotions` (2 Dec 2026) | Applied through the Neon console tools (this cloud workspace cannot reach Neon directly), each in one transaction, with the same `drizzle.__drizzle_migrations` record `db:migrate` writes, so `db:migrate` sees them as applied. |
-| `production` | Nothing yet | Migrated by the deploy pipeline (ticket 21) before the backend first ships from `main`. |
+| `production` | Nothing yet | Only by the owner-approved *Migrate production database* workflow (ticket 21, [`docs/operations.md`](./operations.md#production-migrated-by-hand-with-the-owners-approval)), before the backend first takes production traffic. |
+| `preview/<git branch>` | Everything on that branch's code | Automatically in each preview's Vercel build (`scripts/vercel-build.ts`), once the Neon integration and `NEON_API_KEY` are set up. |
 | CI throwaway branches | Every run, once `NEON_API_KEY` is set | The `migrations` job in `.github/workflows/ci.yml` branches from production, migrates twice (the second must be a no-op), runs `tests/db`, imports the datasets twice (the second must be unchanged) and promotes them, then deletes the branch (and it expires after 2 hours regardless). |
 
 ### Expand/contract rules

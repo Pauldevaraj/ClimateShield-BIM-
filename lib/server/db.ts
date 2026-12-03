@@ -16,6 +16,7 @@ import { neon } from "@neondatabase/serverless";
 import { sql } from "drizzle-orm";
 import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 import { getConfig } from "@/lib/server/config";
+import { describeError, log } from "@/lib/server/log";
 
 export type Database = NeonHttpDatabase;
 
@@ -25,17 +26,6 @@ let cached: Database | undefined;
 export function getDb(): Database {
   cached ??= drizzle({ client: neon(getConfig().databaseUrl) });
   return cached;
-}
-
-/** Error message plus its cause, for server logs. Drops anything that looks like a connection string. */
-function describeError(error: unknown): string {
-  const parts: string[] = [];
-  let current: unknown = error;
-  for (let depth = 0; current instanceof Error && depth < 3; depth++) {
-    parts.push(current.message.split("\n")[0]);
-    current = current.cause;
-  }
-  return (parts.join(" <- ") || "unknown error").replace(/postgres(ql)?:\/\/\S+/g, "<connection string>");
 }
 
 export type DatabaseHealth =
@@ -64,7 +54,7 @@ export async function checkDatabase(
     ]);
     return { status: "ok", latencyMs: Math.round(performance.now() - started) };
   } catch (error) {
-    console.error("[db] health check failed:", describeError(error));
+    log("error", "database health check failed", describeError(error));
     return { status: "unreachable", latencyMs: Math.round(performance.now() - started) };
   } finally {
     clearTimeout(timer);
