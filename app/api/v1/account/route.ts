@@ -9,6 +9,16 @@ import { currentUser } from "@/lib/server/session";
 export const dynamic = "force-dynamic";
 
 /**
+ * Better Auth refuses to delete an account on a session that is too old: 401
+ * or 403, or 400 with a SESSION_EXPIRED / fresh-session code. Those ask the
+ * user to sign in again; anything else is a temporary failure.
+ */
+function needsFreshSignIn(error: { status?: number; code?: string | null }): boolean {
+  if (error.status === 401 || error.status === 403) return true;
+  return error.status === 400 && /session|fresh/i.test(error.code ?? "");
+}
+
+/**
  * DELETE /api/v1/account (ticket 13, PDPA): deletes the signed-in user's
  * account in Neon Auth, then their projects. The account goes first so a
  * failure never leaves an account without its projects; if deleting the
@@ -22,13 +32,9 @@ export const DELETE = withErrorHandling(async () => {
   const { error } = await (await getAuth()).deleteUser({});
   if (error) {
     log("warn", "account deletion refused by Neon Auth", { status: error.status, code: error.code });
-    return apiError(
-      error.status === 401 || error.status === 403 ? 401 : 503,
-      error.status === 401 || error.status === 403 ? "unauthorized" : "service_unavailable",
-      error.status === 401 || error.status === 403
-        ? "Sign in again, then delete your account."
-        : "Your account couldn't be deleted right now. Try again in a moment.",
-    );
+    return needsFreshSignIn(error)
+      ? apiError(401, "unauthorized", "Sign in again, then delete your account.")
+      : apiError(503, "service_unavailable", "Your account couldn't be deleted right now. Try again in a moment.");
   }
 
   try {

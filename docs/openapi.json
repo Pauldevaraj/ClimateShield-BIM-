@@ -429,6 +429,16 @@
               }
             }
           },
+          "401": {
+            "description": "Accounts are on and nobody is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "403": {
             "description": "A cross-origin write (proxy.ts)",
             "content": {
@@ -483,7 +493,7 @@
             }
           },
           "503": {
-            "description": "No live dataset version",
+            "description": "No live dataset version, or (production) accounts are not configured",
             "content": {
               "application/json": {
                 "schema": {

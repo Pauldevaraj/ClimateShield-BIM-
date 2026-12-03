@@ -31,16 +31,30 @@ const primary =
 const ghost =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-slate-400 bg-white px-4 text-sm font-semibold text-navy disabled:opacity-60";
 
-function AuthCard({ title, subtitle, children, wide }: { title: string; subtitle?: string; children: ReactNode; wide?: boolean }) {
+function AuthCard({
+  title,
+  subtitle,
+  children,
+  wide,
+  level = 1,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  wide?: boolean;
+  /** 2 on the account page, which has its own h1. */
+  level?: 1 | 2;
+}) {
   const id = useId();
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <section
       aria-labelledby={id}
       className={cn("mx-auto w-full rounded-lg border bg-card p-5 shadow-sm sm:p-6", wide ? "max-w-[720px]" : "max-w-[440px]")}
     >
-      <h1 id={id} className="text-xl font-bold">
+      <Heading id={id} className={level === 1 ? "text-xl font-bold" : "text-base font-bold"}>
         {title}
-      </h1>
+      </Heading>
       {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       <div className="mt-4">{children}</div>
     </section>
@@ -79,14 +93,24 @@ function Field({
   );
 }
 
-function Status({ kind, title, children }: { kind: "error" | "ok" | "info"; title: string; children?: ReactNode }) {
+function Status({
+  kind,
+  title,
+  children,
+  id,
+}: {
+  kind: "error" | "ok" | "info";
+  title: string;
+  children?: ReactNode;
+  id?: string;
+}) {
   const styles = {
     error: "border-red-300 bg-red-50 text-red-950",
     ok: "border-teal/40 bg-teal/5 text-teal-950",
     info: "border-sky-200 bg-sky-50 text-sky-950",
   }[kind];
   return (
-    <div role={kind === "error" ? "alert" : "status"} className={cn("my-4 rounded-md border p-3 text-sm", styles)}>
+    <div id={id} role={kind === "error" ? "alert" : "status"} className={cn("my-4 rounded-md border p-3 text-sm", styles)}>
       <strong className="block">{title}</strong>
       {children}
     </div>
@@ -113,9 +137,30 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
-/** Only same-site paths, so a crafted link can't send someone elsewhere after signing in. */
-function safeNext(raw: string | null): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+/**
+ * Only paths on this site, so a crafted ?next= can't send someone elsewhere
+ * after signing in. Resolved like the browser would ("/\\evil.com" is another
+ * host), then kept only if the origin is unchanged.
+ */
+export function safeNext(raw: string | null, origin: string = typeof window === "undefined" ? "http://localhost" : window.location.origin): string {
+  if (!raw || !raw.startsWith("/")) return "/";
+  try {
+    const url = new URL(raw, origin);
+    return url.origin === origin ? `${url.pathname}${url.search}${url.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}
+
+/** Moves focus to the first field marked invalid, so its error is read out (architecture §10.2). */
+function focusFirstInvalid(form: HTMLFormElement | null) {
+  requestAnimationFrame(() => form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+}
+
+/** Neon Auth's client throws on failure; some calls resolve with { error } instead. Treat both as failures. */
+function throwIfError(result: unknown): void {
+  const error = (result as { error?: unknown } | null)?.error;
+  if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------
@@ -134,7 +179,9 @@ export function SignInScreen() {
     setBusy(true);
     setError(null);
     try {
-      await authClient.signIn.email({ email: String(form.get("email")), password: String(form.get("password")) });
+      throwIfError(
+        await authClient.signIn.email({ email: String(form.get("email")), password: String(form.get("password")) }),
+      );
       await claimAnonymousProjects();
       await refreshAccount();
       router.push(next);
@@ -152,16 +199,27 @@ export function SignInScreen() {
   };
 
   const bad = error !== null && error.title.startsWith("That email");
+  const statusId = useId();
+  const reset = useSearchParams().get("reset") === "done";
   return (
     <Page>
       <AuthCard title="Sign in" subtitle="Use the email address you signed up with.">
+        {reset && !error && <Status kind="ok" title="Your password is changed. Sign in with the new one." />}
         {error && (
-          <Status kind="error" title={error.title}>
+          <Status kind="error" title={error.title} id={statusId}>
             {error.body}
           </Status>
         )}
         <form onSubmit={submit} noValidate>
-          <Field label="Email address" name="email" type="email" autoComplete="email" required aria-invalid={bad || undefined} />
+          <Field
+            label="Email address"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            aria-invalid={bad || undefined}
+            aria-describedby={bad ? statusId : undefined}
+          />
           <Field
             label="Password"
             name="password"
@@ -169,6 +227,7 @@ export function SignInScreen() {
             autoComplete="current-password"
             required
             aria-invalid={bad || undefined}
+            aria-describedby={bad ? statusId : undefined}
             aside={
               <Link href="/reset-password" className="text-sm font-semibold text-teal-700 underline">
                 Forgot password?
@@ -209,7 +268,8 @@ export function SignUpScreen() {
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     const name = String(form.get("name") ?? "").trim();
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
@@ -221,11 +281,11 @@ export function SignUpScreen() {
     if (!form.get("consent")) problems.consent = "Tick the box to agree before creating an account.";
     setFields(problems);
     setFailure(null);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) return focusFirstInvalid(formEl);
 
     setBusy(true);
     try {
-      await authClient.signUp.email({ name, email, password });
+      throwIfError(await authClient.signUp.email({ name, email, password }));
       await claimAnonymousProjects();
       await refreshAccount();
       router.push(next);
@@ -339,12 +399,14 @@ function AskForLink() {
     const email = String(new FormData(e.currentTarget).get("email") ?? "").trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setFieldError("Enter the email address you signed up with.");
-      return;
+      return focusFirstInvalid(e.currentTarget);
     }
     setFieldError(undefined);
     setState("busy");
     try {
-      await authClient.requestPasswordReset({ email, redirectTo: `${window.location.origin}/reset-password` });
+      throwIfError(
+        await authClient.requestPasswordReset({ email, redirectTo: `${window.location.origin}/reset-password` }),
+      );
       setState("sent");
     } catch (err) {
       const status = statusOf(err);
@@ -387,7 +449,8 @@ function ChooseNewPassword({ token }: { token: string }) {
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     const password = String(form.get("password") ?? "");
     const again = String(form.get("again") ?? "");
     const problems: Record<string, string> = {};
@@ -395,13 +458,19 @@ function ChooseNewPassword({ token }: { token: string }) {
     if (pw) problems.password = pw;
     else if (password !== again) problems.again = "The two passwords don't match.";
     setFields(problems);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) return focusFirstInvalid(formEl);
     setState("busy");
     try {
-      await authClient.resetPassword({ newPassword: password, token });
-      router.push("/sign-in");
+      throwIfError(await authClient.resetPassword({ newPassword: password, token }));
+      router.push("/sign-in?reset=done");
     } catch (err) {
       const status = statusOf(err);
+      if (status === 422) {
+        // The proxy's password rule (only if the form's own check was bypassed).
+        setFields({ password: `Use at least ${MIN_PASSWORD_LENGTH} characters.` });
+        setState("idle");
+        return;
+      }
       setState(status !== null && status < 500 && status !== 429 ? "expired" : "failed");
     }
   };
@@ -489,7 +558,7 @@ function AccountDetails({ user }: { user: { name: string; email: string } }) {
     if (!name.trim()) return setNameState("empty");
     setNameState("busy");
     try {
-      await authClient.updateUser({ name: name.trim() });
+      throwIfError(await authClient.updateUser({ name: name.trim() }));
       await refreshAccount();
       setNameState("saved");
     } catch {
@@ -500,7 +569,9 @@ function AccountDetails({ user }: { user: { name: string; email: string } }) {
   const sendReset = async () => {
     setResetState("busy");
     try {
-      await authClient.requestPasswordReset({ email: user.email, redirectTo: `${window.location.origin}/reset-password` });
+      throwIfError(
+        await authClient.requestPasswordReset({ email: user.email, redirectTo: `${window.location.origin}/reset-password` }),
+      );
       setResetState("sent");
     } catch {
       setResetState("failed");
@@ -526,8 +597,8 @@ function AccountDetails({ user }: { user: { name: string; email: string } }) {
 
   return (
     <Page>
-      <h1 className="sr-only">Account and privacy</h1>
-      <AuthCard title="Your details" wide>
+      <h1 className="mx-auto w-full max-w-[720px] text-xl font-bold">Account and privacy</h1>
+      <AuthCard title="Your details" wide level={2}>
         <div className="grid gap-x-5 sm:grid-cols-2">
           <Field
             label="Full name"
@@ -548,7 +619,7 @@ function AccountDetails({ user }: { user: { name: string; email: string } }) {
         {nameState === "failed" && <Status kind="error" title="Your name couldn't be saved. Try again in a moment." />}
       </AuthCard>
 
-      <AuthCard title="Password" subtitle="We'll email you a link to choose a new one." wide>
+      <AuthCard title="Password" subtitle="We'll email you a link to choose a new one." wide level={2}>
         <button type="button" className={ghost} onClick={sendReset} disabled={resetState === "busy"}>
           Send password reset link
         </button>
@@ -556,7 +627,7 @@ function AccountDetails({ user }: { user: { name: string; email: string } }) {
         {resetState === "failed" && <Status kind="error" title="The link couldn't be sent. Try again in a moment." />}
       </AuthCard>
 
-      <AuthCard title="Your data" wide>
+      <AuthCard title="Your data" wide level={2}>
         <p className="text-sm text-muted-foreground">
           What we keep and for how long is set out in the{" "}
           <Link href="/privacy" className="text-teal-700 underline">

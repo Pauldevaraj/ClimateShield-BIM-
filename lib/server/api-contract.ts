@@ -534,10 +534,11 @@ export const ENDPOINTS: EndpointContract[] = [
     responses: {
       201: { description: "Saved", body: success(CreatedProject) },
       400: error("The body is not a JSON object, or has unknown fields"),
+      401: error("Accounts are on and nobody is signed in"),
       413: error("The body is too large"),
       415: error("The body is not application/json"),
       422: error("The input is invalid; fields gives the same messages the form shows"),
-      503: error("No live dataset version"),
+      503: error("No live dataset version, or (production) accounts are not configured"),
       500: error("Unexpected server error"),
     },
   },

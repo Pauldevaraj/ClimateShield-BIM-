@@ -46,6 +46,12 @@ describe("checkPassword (auth proxy)", () => {
     expect(await (res as Request).json()).toEqual(body);
   });
 
+  it("matches the path whatever its case, and refuses an oversized body", async () => {
+    expect(((await checkPassword(post({ password: "short" }), ["Sign-Up", "Email"])) as Response).status).toBe(422);
+    const huge = post({ password: "a long enough phrase", padding: "x".repeat(20_000) });
+    expect(((await checkPassword(huge, ["sign-up", "email"])) as Response).status).toBe(413);
+  });
+
   it("leaves other routes untouched (sign-in is checked by Neon Auth)", async () => {
     const req = post({ email: "a@b.c", password: "x" });
     expect(await checkPassword(req, ["sign-in", "email"])).toBe(req);

@@ -1,4 +1,6 @@
-import { ok, withErrorHandling } from "@/lib/server/api-response";
+import { apiError, ok, withErrorHandling } from "@/lib/server/api-response";
+import { getConfig } from "@/lib/server/config";
+import { log } from "@/lib/server/log";
 import { getDb } from "@/lib/server/db";
 import { liveDataset } from "@/lib/server/project-input";
 import { authConfigured } from "@/lib/auth/server";
@@ -26,6 +28,11 @@ export const dynamic = "force-dynamic";
  * list is ticket 14).
  */
 export const POST = withErrorHandling(async (request: Request) => {
+  // Production must never fall back to anonymous saves because a variable is missing.
+  if (!authConfigured() && getConfig().appEnv === "production") {
+    log("error", "accounts are not configured in production; saving refused");
+    return apiError(503, "service_unavailable", "Saving is unavailable right now. Try again later.");
+  }
   const user = authConfigured() ? await currentUser() : null;
   if (authConfigured() && !user) return signInRequired();
   const db = getDb();

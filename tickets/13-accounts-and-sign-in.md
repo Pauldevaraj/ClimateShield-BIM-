@@ -28,14 +28,22 @@ Let users create an account and sign in so projects belong to someone.
 - Scheduled deletion jobs (§16.3 retention): anonymous projects untouched for 12 months; a deleted account's data within 30 days.
 - Password reset email: Neon Auth's shared sender in development and preview; Resend as its SMTP sender before launch (§16.3).
 
+## Status (3 December 2026)
+
+Built in PRs #62 and #63. Still open:
+- **Run the full flow on a preview:** sign up, sign in, sign out, reset the password, delete the account. The build environment can't reach the preview, so this needs a person or the go-live checks (ticket 23).
+- **Screens 12–16 at desktop and 390 px:** check against the mockups on the preview.
+- **Schedule:** the deletion job runs on Vercel Cron, which only runs on the production deployment. It starts when production deploys from `main` (ticket 23).
+- **Approvals:** the owner approves the privacy notice wording. The sign-in rate limits in `security/firewall-rules.json` are applied with `npm run firewall:apply`.
+
 ## Acceptance criteria
 - [ ] Sign in, sign up, reset password, account and privacy pages match mockup screens 12–16 on desktop and at 390 px.
 - [ ] The deletion jobs run on a schedule and are tested: anonymous projects untouched for 12 months, and a deleted account's data within 30 days.
 - [ ] A user can sign up, sign in, sign out, reset their password and delete their account and projects.
-- [ ] A user can only see and change their own projects (tested).
+- [x] A user can only see and change their own projects (tested).
 - [ ] The privacy notice is approved and linked from sign-up and the footer.
-- [ ] No passwords or tokens are stored in plain text.
-- [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
+- [x] No passwords or tokens are stored in plain text.
+- [x] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 
 ## Depends on
 #5, #9, #22

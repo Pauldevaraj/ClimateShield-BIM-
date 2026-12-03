@@ -314,6 +314,14 @@ describe("accounts (ticket 13)", () => {
     expect(store.size).toBe(0);
   });
 
+  it("production never falls back to anonymous saves when accounts aren't configured: 503", async () => {
+    accountsOn = false;
+    vi.stubEnv("APP_ENV", "production");
+    const api = await routes();
+    expect((await api.post(SAVE)).status).toBe(503);
+    expect(store.size).toBe(0);
+  });
+
   it("a signed-in save belongs to the account and has no edit token", async () => {
     viewer = ALICE;
     const api = await routes();
@@ -455,6 +463,13 @@ describe("DELETE /api/v1/account (ticket 13)", () => {
     expect((await api.deleteAccount()).status).toBe(401);
     expect(deleteUser).not.toHaveBeenCalled();
     expect(store.size).toBe(1);
+  });
+
+  it("asks for a fresh sign-in when Neon Auth says the session is too old (400 SESSION_EXPIRED)", async () => {
+    viewer = ALICE;
+    const api = await routes();
+    deleteUser.mockResolvedValueOnce({ data: {}, error: { status: 400, code: "SESSION_EXPIRED" } } as never);
+    expect((await api.deleteAccount()).status).toBe(401);
   });
 
   it("keeps the projects when Neon Auth refuses (e.g. the sign-in is too old)", async () => {

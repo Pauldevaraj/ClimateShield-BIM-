@@ -71,9 +71,12 @@ New screens get a mockup and sign-off before they are built (tickets #15–#19).
 | `GET /api/v1/diagnostics/error` | Forced error for monitoring checks; 404 in production | Built (#23) |
 | `/api/*` (anything else) | JSON 404 envelope | Built (#3) |
 | `GET /api/v1/reference-data[?version=]` | Live (or older) dataset for the browser | Built (#21) |
-| `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/:id` | Save runs the engine on the server and stores the snapshot | Built (#9) |
+| `POST /api/v1/projects`, `GET/PUT/DELETE /api/v1/projects/:id` | Save runs the engine on the server and stores the snapshot. With accounts on, saving needs sign-in and an owned project is its owner's only (anyone else 404) | Built (#9, #15) |
 | `GET /api/v1/projects` | Signed-in user's own projects only; anonymous projects are never listed | Planned (#16) |
-| Duplicate a project; claim an anonymous project into a new account (by its edit token); delete an account | Project list and accounts | Planned (#16, #15) |
+| `POST /api/v1/projects/:id/claim` | Move an anonymous project into the signed-in account, proven by its edit token | Built (#15) |
+| `DELETE /api/v1/account` | Delete the signed-in account (Neon Auth), then its projects | Built (#15) |
+| `/api/auth/*` | Neon Auth's own API (sign-up, sign-in, sign-out, password reset) proxied for a first-party cookie; 12-character password rule enforced here | Built (#15) |
+| Duplicate a project | Project list | Planned (#16) |
 | IFC upload token, job status, confirm extracted values | Owner-only; another user's job is 404 | Planned (#17) |
 | `GET /api/v1/jobs/retention` | Daily deletion job (anonymous projects after 12 months, deleted accounts' projects), called by Vercel Cron with `CRON_SECRET`; 404 otherwise. Runs once production deploys from `main` (ticket 23) | Built (#15) |
 | Other `/api/v1/jobs/*` | Scheduled retries (IFC jobs), same secret rule | Planned (#17, ticket 23) |
@@ -87,7 +90,7 @@ Neon Postgres, schema in [`lib/server/schema.ts`](./lib/server/schema.ts), full 
 
 - **Reference data, versioned (built, #5, #6):** `dataset_versions` (one live), `hazards`, `horizons`, `locations`, `exposure_values`, `severity_values`, `characteristics`, `characteristic_options`, `hazard_characteristics`, `building_types`, `intervention_rules`, `risk_bands`, `dataset_promotions`.
 - **User data (built, used from #9):** `projects` (random UUID, `owner_id` empty until accounts), `assessments` (stored result snapshot plus the dataset version it used).
-- **Accounts (planned, #15):** Neon Auth's own user tables in the same database.
+- **Accounts (built, #15):** Neon Auth's own tables (`neon_auth` schema) in the same database; the app role may read only `neon_auth.user.id` (migration 0002).
 - **Upload jobs (planned, #17):** one row per IFC upload: status, attempts, error, extracted attributes; the file itself lives in Vercel Blob until parsed.
 
 ### 0.5 Outside services
