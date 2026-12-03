@@ -1,0 +1,1354 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ClimateShield BIM API",
+    "version": "v1",
+    "description": "Generated from lib/server/api-contract.ts by `npm run api:docs`; do not edit by hand. All climate values are synthetic demonstration data."
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "summary": "Liveness and database check. 503 when the database does not answer.",
+        "responses": {
+          "200": {
+            "description": "Healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Degraded: the database did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reference-data": {
+      "get": {
+        "summary": "The live dataset version, or a named one. ETag is the version's checksum.",
+        "responses": {
+          "200": {
+            "description": "The dataset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceDataEnvelope"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched the ETag)"
+          },
+          "400": {
+            "description": "The version parameter is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such dataset version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No live dataset version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "description": "A dataset version such as 0.2.0",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Za-z][0-9A-Za-z.+-]{0,49}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/client-errors": {
+      "post": {
+        "summary": "A browser error report. Logged, never stored.",
+        "responses": {
+          "202": {
+            "description": "Logged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientErrorAcceptedEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A cross-origin write (middleware.ts)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than 4096 bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The report is incomplete; fields says which",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientErrorReport"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics/error": {
+      "get": {
+        "summary": "Forced server error for checking monitoring. Preview and development only; a 404 elsewhere.",
+        "responses": {
+          "404": {
+            "description": "Production: no such endpoint",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited by the Vercel Firewall (security/firewall-rules.json)"
+          },
+          "500": {
+            "description": "Preview and development: the forced error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "bad_request",
+                  "forbidden",
+                  "not_found",
+                  "method_not_allowed",
+                  "payload_too_large",
+                  "unsupported_media_type",
+                  "validation_failed",
+                  "internal_error",
+                  "service_unavailable"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fields": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ]
+          },
+          "appVersion": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "development",
+              "preview",
+              "production",
+              "test"
+            ]
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataset": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "const": "bundled"
+              }
+            },
+            "required": [
+              "version",
+              "source"
+            ],
+            "additionalProperties": false
+          },
+          "database": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "unreachable"
+                ]
+              },
+              "latencyMs": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "status",
+              "latencyMs"
+            ],
+            "additionalProperties": false
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "status",
+          "appVersion",
+          "environment",
+          "commit",
+          "dataset",
+          "database",
+          "time"
+        ],
+        "additionalProperties": false
+      },
+      "ReferenceData": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "checksum": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "climate": {
+            "type": "object",
+            "properties": {
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "const": "synthetic-demonstration"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "disclaimer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "potentialValidationSources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "role"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "assumptions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "status",
+                  "version",
+                  "disclaimer",
+                  "potentialValidationSources",
+                  "assumptions"
+                ],
+                "additionalProperties": false
+              },
+              "hazards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "extreme-rainfall",
+                        "flooding",
+                        "extreme-heat",
+                        "humidity",
+                        "strong-winds"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "description"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "horizons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "2026",
+                        "2030",
+                        "2050",
+                        "2075"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "locations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "shah-alam",
+                        "putrajaya",
+                        "kota-bharu",
+                        "johor-bahru",
+                        "george-town"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "coordinates": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        },
+                        "precision": {
+                          "type": "string",
+                          "const": "approximate-town-centre"
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude",
+                        "precision"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "exposure": {
+                      "type": "object",
+                      "properties": {
+                        "extreme-rainfall": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "flooding": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "extreme-heat": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "humidity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "strong-winds": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "extreme-rainfall",
+                        "flooding",
+                        "extreme-heat",
+                        "humidity",
+                        "strong-winds"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "severity": {
+                      "type": "object",
+                      "properties": {
+                        "2026": {
+                          "type": "object",
+                          "properties": {
+                            "extreme-rainfall": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "flooding": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "extreme-heat": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "humidity": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "strong-winds": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "extreme-rainfall",
+                            "flooding",
+                            "extreme-heat",
+                            "humidity",
+                            "strong-winds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "2030": {
+                          "type": "object",
+                          "properties": {
+                            "extreme-rainfall": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "flooding": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "extreme-heat": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "humidity": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "strong-winds": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "extreme-rainfall",
+                            "flooding",
+                            "extreme-heat",
+                            "humidity",
+                            "strong-winds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "2050": {
+                          "type": "object",
+                          "properties": {
+                            "extreme-rainfall": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "flooding": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "extreme-heat": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "humidity": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "strong-winds": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "extreme-rainfall",
+                            "flooding",
+                            "extreme-heat",
+                            "humidity",
+                            "strong-winds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "2075": {
+                          "type": "object",
+                          "properties": {
+                            "extreme-rainfall": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "flooding": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "extreme-heat": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "humidity": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "strong-winds": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 5
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "extreme-rainfall",
+                            "flooding",
+                            "extreme-heat",
+                            "humidity",
+                            "strong-winds"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "2026",
+                        "2030",
+                        "2050",
+                        "2075"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "provenance": {
+                      "type": "string"
+                    },
+                    "assumptions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "state",
+                    "coordinates",
+                    "exposure",
+                    "severity",
+                    "provenance",
+                    "assumptions"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "riskBands": {
+                "type": "object",
+                "properties": {
+                  "provisional": {
+                    "type": "boolean"
+                  },
+                  "bands": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "band": {
+                          "type": "string",
+                          "enum": [
+                            "low",
+                            "moderate",
+                            "high",
+                            "very-high"
+                          ]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "min": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "max": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "band",
+                        "label",
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "provisional",
+                  "bands"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "meta",
+              "hazards",
+              "horizons",
+              "locations",
+              "riskBands"
+            ],
+            "additionalProperties": false
+          },
+          "vulnerability": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "hazardCharacteristic": {
+                "type": "object",
+                "properties": {
+                  "extreme-rainfall": {
+                    "type": "string",
+                    "enum": [
+                      "floorElevation",
+                      "drainageAdequacy",
+                      "roofWindResistance",
+                      "thermalEnvelope",
+                      "moistureResistance"
+                    ]
+                  },
+                  "flooding": {
+                    "type": "string",
+                    "enum": [
+                      "floorElevation",
+                      "drainageAdequacy",
+                      "roofWindResistance",
+                      "thermalEnvelope",
+                      "moistureResistance"
+                    ]
+                  },
+                  "extreme-heat": {
+                    "type": "string",
+                    "enum": [
+                      "floorElevation",
+                      "drainageAdequacy",
+                      "roofWindResistance",
+                      "thermalEnvelope",
+                      "moistureResistance"
+                    ]
+                  },
+                  "humidity": {
+                    "type": "string",
+                    "enum": [
+                      "floorElevation",
+                      "drainageAdequacy",
+                      "roofWindResistance",
+                      "thermalEnvelope",
+                      "moistureResistance"
+                    ]
+                  },
+                  "strong-winds": {
+                    "type": "string",
+                    "enum": [
+                      "floorElevation",
+                      "drainageAdequacy",
+                      "roofWindResistance",
+                      "thermalEnvelope",
+                      "moistureResistance"
+                    ]
+                  }
+                },
+                "required": [
+                  "extreme-rainfall",
+                  "flooding",
+                  "extreme-heat",
+                  "humidity",
+                  "strong-winds"
+                ],
+                "additionalProperties": false
+              },
+              "characteristics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "floorElevation",
+                        "drainageAdequacy",
+                        "roofWindResistance",
+                        "thermalEnvelope",
+                        "moistureResistance"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "help": {
+                      "type": "string"
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "vulnerability": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "vulnerability"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "help",
+                    "options"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "buildingTypes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "enum": [
+                        "government-office",
+                        "school",
+                        "healthcare-facility"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "criticalityAdjustment": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "const": 0
+                        },
+                        {
+                          "type": "number",
+                          "const": 1
+                        }
+                      ]
+                    },
+                    "rationale": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "criticalityAdjustment",
+                    "rationale"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "assumptions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "version",
+              "hazardCharacteristic",
+              "characteristics",
+              "buildingTypes",
+              "assumptions"
+            ],
+            "additionalProperties": false
+          },
+          "interventions": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "hazard": {
+                      "type": "string",
+                      "enum": [
+                        "extreme-rainfall",
+                        "flooding",
+                        "extreme-heat",
+                        "humidity",
+                        "strong-winds"
+                      ]
+                    },
+                    "characteristic": {
+                      "type": "string",
+                      "enum": [
+                        "floorElevation",
+                        "drainageAdequacy",
+                        "roofWindResistance",
+                        "thermalEnvelope",
+                        "moistureResistance"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "rationale": {
+                      "type": "string"
+                    },
+                    "upgrade": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "assumption": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "hazard",
+                    "characteristic",
+                    "title",
+                    "description",
+                    "rationale",
+                    "upgrade",
+                    "assumption"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "version",
+              "rules"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "version",
+          "checksum",
+          "climate",
+          "vulnerability",
+          "interventions"
+        ],
+        "additionalProperties": false
+      },
+      "ClientErrorReport": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "error",
+              "unhandledrejection"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "column": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "kind",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "ClientErrorAccepted": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "received"
+        ],
+        "additionalProperties": false
+      },
+      "HealthResponseEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/HealthResponse"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ReferenceDataEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReferenceData"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "ClientErrorAcceptedEnvelope": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ClientErrorAccepted"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

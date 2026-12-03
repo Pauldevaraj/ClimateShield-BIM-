@@ -106,6 +106,11 @@ jobs:
           version=$(jq -r .meta.version data/climate-scenarios.json)
           npm run db:promote -- "$version"
 
+      # The real route handlers against this branch, now that a dataset is live (ticket 06).
+      - name: API integration tests
+        if: steps.branch.outputs.id != ''
+        run: npx vitest run tests/api/api.db.test.ts
+
       - name: Delete throwaway database branch
         if: always() && steps.branch.outputs.id != ''
         run: |

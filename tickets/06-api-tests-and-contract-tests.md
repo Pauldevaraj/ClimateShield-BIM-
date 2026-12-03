@@ -17,9 +17,11 @@ Automated tests that prove the API returns what the screens need and gives the s
 
 ## Acceptance criteria
 - [ ] CI runs the API tests on every pull request and blocks merging on failure.
-- [ ] Parity tests pass for all locations × building types × horizons in the synthetic dataset.
-- [ ] The API description is published in the repo and kept in sync by a test.
+- [x] Parity tests pass for all locations × building types × horizons in the synthetic dataset.
+- [x] The API description is published in the repo and kept in sync by a test.
 - [ ] No test database branch is left behind after a CI run.
+
+**Status (3 December 2026).** The description is `docs/openapi.json`, generated from `lib/server/api-contract.ts`. The two open criteria need the owner: the CI database job is skipped until the `NEON_API_KEY` secret and `NEON_PROJECT_ID` variable are set (see docs/database.md), and merging is blocked on a red check only once `main` requires the `check` and `migrations` checks. The parity test covers the database and API round trip now; ticket 07 adds the snapshot stored on save.
 
 ## Depends on
 #3, #4, #5, #6, #22
