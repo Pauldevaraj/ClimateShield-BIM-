@@ -109,8 +109,8 @@ jobs:
   # then deletes the branch. Needs the NEON_API_KEY secret and the
   # NEON_PROJECT_ID variable (docs/database.md). Whether to add them is the
   # owner's decision (architecture §16.4); until then the job skips with a
-  # warning. Once they are set, every step must run its tests: a step whose
-  # tests all skip fails (scripts/assert-tests-ran.mjs, ticket 06).
+  # warning. Once they are set, the API integration tests must all run: any
+  # skipped test fails the step (scripts/assert-tests-ran.mjs, ticket 06).
   migrations:
     runs-on: ubuntu-latest
     needs: check
@@ -157,8 +157,8 @@ jobs:
           id=$(curl -sSf -X POST "$NEON_API/projects/$NEON_PROJECT_ID/branches" \
             -H "Authorization: Bearer $NEON_API_KEY" -H "Content-Type: application/json" \
             -d "$body" | jq -r '.branch.id // empty')
-          # Recorded at once, so the delete step runs even if a later line fails.
-          # Without an id there is nothing to delete; the branch then expires on its own.
+          # Without an id the branch can't be deleted: fail, and let it expire on its own.
+          # With one, it is recorded at once, so the delete step runs even if a later line fails.
           [ -n "$id" ] || { echo "::error::Neon created no branch id; branch $name expires at $expires."; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
           uri() {
@@ -189,9 +189,9 @@ jobs:
 
       - name: Database constraint and dataset tests
         if: steps.branch.outputs.id != ''
-        run: |
-          npx vitest run tests/db --reporter=default --reporter=json --outputFile=db-tests.json
-          node scripts/assert-tests-ran.mjs db-tests.json
+        # Not held to assert-tests-ran: two neon_auth tests skip on purpose while
+        # production has no Neon Auth user table (accounts not provisioned yet).
+        run: npx vitest run tests/db
 
       # The real scripts end to end, as the app role: import, re-import (must be a no-op), promote.
       - name: Import, re-import and promote the datasets

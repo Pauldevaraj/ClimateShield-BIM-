@@ -409,6 +409,8 @@ describe.skipIf(!url)("API against a real database", () => {
     const { interventionRules, vulnerabilityRules } = await import("@/lib/data");
 
     // A separate, never-promoted version, so the live dataset other tests use is untouched.
+    // It stays in the database (the app role may not delete dataset versions): harmless on
+    // CI's throwaway branch; against a long-lived database, each run adds one version.
     const climate = structuredClone(climateDataset);
     climate.meta.version = `${climateDataset.meta.version}-missing.${Date.now()}`;
     climate.locations.find((l) => l.id === DEMO_PROJECT.location)!.severity[DEMO_PROJECT.horizon].flooding = null;
