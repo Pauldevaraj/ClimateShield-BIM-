@@ -91,13 +91,17 @@ interface SaveBarProps {
    * no unsaved changes.
    */
   stale?: { savedVersion: string; liveVersion: string } | null;
-  /**
-   * After a save fails because this browser can't change the project (forbidden)
-   * or it no longer exists (not-found): saves the current inputs as a new project.
-   */
+  /** Saves the current inputs as a new project (used while `mustSaveAsNew`). */
   onSaveAsNew?: () => void;
+  /**
+   * This browser can't change the saved project: an update was refused (forbidden) or the project
+   * no longer exists (not-found). Stays set through later edits, until a save succeeds.
+   */
+  mustSaveAsNew?: boolean;
   /** The first form input named by a failed save's 422, in form order, for "Go to the first error". */
   firstErrorField?: string | null;
+  /** A failed save's 422 messages that name no form input (for example appliedHazards). */
+  otherErrors?: string[];
   /** The inputs are valid (results are showing). */
   canSave: boolean;
   online: boolean;
@@ -137,10 +141,6 @@ function failureMessage(failure: SaveFailure): { title: string; body: string; re
   }
 }
 
-/** A failure that retrying the same save can't fix: the fix is to save a new project. */
-const needsNewProject = (status: SaveStatus) =>
-  status.state === "failed" && (status.failure.kind === "forbidden" || status.failure.kind === "not-found");
-
 /** What the one persistent live region says, so screen readers announce each change of state. */
 function announcement(status: SaveStatus): string {
   switch (status.state) {
@@ -164,12 +164,14 @@ export function SaveBar({
   status,
   onSave,
   onSaveAsNew,
+  mustSaveAsNew = false,
   firstErrorField = null,
+  otherErrors = [],
   signInToSave,
 }: SaveBarProps) {
   const linkId = useId();
   const saving = status.state === "saving";
-  const saveAsNew = needsNewProject(status) && onSaveAsNew !== undefined;
+  const saveAsNew = mustSaveAsNew && onSaveAsNew !== undefined;
   const label = saving
     ? "Saving…"
     : saveAsNew
@@ -180,7 +182,10 @@ export function SaveBar({
           ? "Save changes"
           : "Save";
   const disabled =
-    saving || !online || !canSave || (saved !== null && !dirty && stale === null && status.state !== "failed");
+    saving ||
+    !online ||
+    !canSave ||
+    (saved !== null && !dirty && stale === null && !saveAsNew && status.state !== "failed");
 
   const meta = saved
     ? `Saved ${formatSavedAt(saved.savedAt)} · dataset ${saved.datasetVersion} (synthetic)${dirty ? " · unsaved changes" : ""}`
@@ -229,6 +234,29 @@ export function SaveBar({
           {!online && <span className="text-xs text-muted-foreground">Saving needs a connection</span>}
         </div>
       </div>
+
+      {saved && status.state !== "saved" && (
+        // Once saved, the link stays at hand through later edits (the full box shows only right after a save).
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <label htmlFor={linkId} className="font-semibold">
+            Project link
+          </label>
+          <input
+            id={linkId}
+            readOnly
+            value={saved.url}
+            onFocus={(e) => e.currentTarget.select()}
+            className="min-h-11 min-w-0 flex-1 rounded-md border border-input bg-white px-3 text-sm"
+          />
+          <CopyLinkButton url={saved.url} />
+        </div>
+      )}
+
+      {saveAsNew && status.state !== "failed" && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          This browser can&apos;t change the saved project, so saving creates a new project with a new link.
+        </p>
+      )}
 
       {stale && status.state === "idle" && (
         <div className="mt-3 flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
@@ -279,17 +307,24 @@ export function SaveBar({
       )}
 
       {status.state === "failed" && (
-        <FailureBox failure={status.failure} firstErrorField={firstErrorField} />
+        <FailureBox failure={status.failure} firstErrorField={firstErrorField} otherErrors={otherErrors} />
       )}
     </section>
   );
 }
 
-function FailureBox({ failure, firstErrorField }: { failure: SaveFailure; firstErrorField: string | null }) {
+function FailureBox({
+  failure,
+  firstErrorField,
+  otherErrors,
+}: {
+  failure: SaveFailure;
+  firstErrorField: string | null;
+  otherErrors: string[];
+}) {
   const { title, body, reference } = failureMessage(failure);
-  // A 422 that names no form input (for example appliedHazards) has nowhere to link to: show its messages here.
-  const otherMessages =
-    failure.kind === "validation" && !firstErrorField ? [...new Set(Object.values(failure.fields))] : [];
+  // Messages that name no form input have no field to show on, so they are listed here, beside any link.
+  const otherMessages = failure.kind === "validation" ? otherErrors : [];
   return (
     <div role="alert" className="mt-3 flex gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-950">
       <AlertCircle className="mt-0.5 size-4 shrink-0 text-red-700" aria-hidden="true" />

@@ -226,10 +226,13 @@ function OlderDatasetNotice({ project, liveVersion }: { project: SavedProject; l
 
   const recalculate = async () => {
     setState({ state: "loading" });
+    // AbortController and a timer, as the reference-data loader does (AbortSignal.timeout is missing in older browsers).
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REFERENCE_DATA_TIMEOUT_MS);
     try {
       const res = await fetch("/api/v1/reference-data", {
         headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(REFERENCE_DATA_TIMEOUT_MS),
+        signal: controller.signal,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = parseReferenceData(((await res.json()) as { data: unknown }).data);
@@ -243,6 +246,8 @@ function OlderDatasetNotice({ project, liveVersion }: { project: SavedProject; l
       });
     } catch {
       setState({ state: "failed" });
+    } finally {
+      clearTimeout(timer);
     }
   };
 
