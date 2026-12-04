@@ -8,7 +8,7 @@
 // Who is signed in is replaced (Neon Auth isn't part of the test branch); the
 // database, queries and routes are real.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { climateDataset } from "@/lib/data";
+import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/data";
 import { ENDPOINTS } from "@/lib/server/api-contract";
 import { parseReferenceData, BUNDLED_REFERENCE_DATA } from "@/lib/reference-data";
 import { DEMO_PROJECT } from "@/lib/demo-project";
@@ -234,6 +234,67 @@ describe.skipIf(!url)("API against a real database", () => {
     }
   });
 
+  it("saves with the live dataset version, and a promotion changes only what new saves use (ticket 04)", async () => {
+    // As the app role, like the real db:import and db:promote in CI. Promoting
+    // also proves the app role keeps the UPDATE it needs on dataset_versions
+    // after migration 0004.
+    const { Client } = await import("pg");
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    const datasets = await import("@/lib/server/datasets");
+    const collection = await import("@/app/api/v1/projects/route");
+    const item = await import("@/app/api/v1/projects/[id]/route");
+    const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+    const post = () =>
+      collection.POST(
+        new Request("http://localhost/api/v1/projects", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ input: DEMO_PROJECT, appliedHazards: [] }),
+        }),
+      );
+    const open = async (id: string) =>
+      (await (await item.GET(new Request(`http://localhost/api/v1/projects/${id}`), ctx(id))).json()).data;
+    const remove = (id: string, token: string) =>
+      item.DELETE(
+        new Request(`http://localhost/api/v1/projects/${id}`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } }),
+        ctx(id),
+      );
+
+    const client = new Client({ connectionString: url });
+    await client.connect();
+    const db = drizzle({ client });
+    const original = (await datasets.getLiveVersionInfo(db))!.version;
+    const saved: { id: string; editToken: string }[] = [];
+    try {
+      const first = await post();
+      expect(first.status).toBe(201);
+      saved.push((await first.json()).data);
+      expect((await open(saved[0].id)).datasetVersion).toBe(original);
+
+      // A distinct, valid version (it stays on this throwaway branch: versions are never deleted).
+      const raw = structuredClone({ climate: climateDataset, vulnerability: vulnerabilityRules, interventions: interventionRules });
+      const next = `${original}-api-test-${crypto.randomUUID().slice(0, 8)}`;
+      raw.climate.meta.version = next;
+      raw.climate.meta.title = `${raw.climate.meta.title} (${next})`;
+      await datasets.importDataset(db, raw);
+      await datasets.promoteDataset(db, next, "vitest");
+
+      const second = await post();
+      expect(second.status).toBe(201);
+      saved.push((await second.json()).data);
+      expect((await open(saved[1].id)).datasetVersion).toBe(next);
+
+      // The earlier save keeps the version it was calculated with.
+      const reopened = await open(saved[0].id);
+      expect(reopened.datasetVersion).toBe(original);
+      expect(reopened.liveDatasetVersion).toBe(next);
+    } finally {
+      await datasets.promoteDataset(db, original, "vitest");
+      for (const p of saved) await remove(p.id, p.editToken);
+      await client.end();
+    }
+  });
+
   it("signed in: claims, lists, duplicates, exports the PDF report and deletes the account, through the routes (tickets 13, 14, 16)", async () => {
     const collection = await import("@/app/api/v1/projects/route");
     const item = await import("@/app/api/v1/projects/[id]/route");
@@ -406,7 +467,6 @@ describe.skipIf(!url)("API against a real database", () => {
     const { drizzle } = await import("drizzle-orm/node-postgres");
     const { importDataset } = await import("@/lib/server/datasets");
     const { GET } = await import("@/app/api/v1/reference-data/route");
-    const { interventionRules, vulnerabilityRules } = await import("@/lib/data");
 
     // A separate, never-promoted version, so the live dataset other tests use is untouched.
     // It stays in the database (the app role may not delete dataset versions): harmless on

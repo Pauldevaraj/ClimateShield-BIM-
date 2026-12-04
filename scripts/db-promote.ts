@@ -2,7 +2,7 @@
  * Makes one imported dataset version live (ticket 04).
  *
  *   npm run db:promote -- <version>   # e.g. npm run db:promote -- 0.2.0
- *   npm run db:promote                # list versions and recent promotions
+ *   npm run db:promote                # list versions and recent promotions (no change)
  *
  * New saves and the reference-data API use the live version; saved
  * assessments keep the version they were calculated with. Every promotion is
@@ -29,7 +29,7 @@ async function main() {
   await withDatabase(async (db) => {
     if (!version) {
       const versions = await listDatasetVersions(db);
-      console.log("Usage: npm run db:promote -- <version>\n\nDataset versions:");
+      console.log("Nothing promoted: no version given. Usage: npm run db:promote -- <version>\n\nDataset versions:");
       if (versions.length === 0) console.log("  (none; run npm run db:import)");
       for (const v of versions) {
         console.log(
@@ -44,7 +44,6 @@ async function main() {
           console.log(`  ${p.promotedAt.toISOString()}  ${p.version.padEnd(10)} by ${p.promotedBy} (${p.databaseRole})`);
         }
       }
-      process.exitCode = 1;
       return;
     }
 
