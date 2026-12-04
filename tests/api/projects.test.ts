@@ -8,6 +8,7 @@ import { ENDPOINTS } from "@/lib/server/api-contract";
 import type { LoadedDataset } from "@/lib/server/datasets";
 import type { StoredProject } from "@/lib/server/projects";
 import { hashEditToken } from "@/lib/server/project-access";
+import { MAX_JSON_BODY_BYTES } from "@/lib/server/json-body";
 
 const DB = "postgresql://climateshield_app:pw@ep-example-pooler.ap-southeast-1.aws.neon.tech/neondb";
 const LIVE: LoadedDataset = {
@@ -174,6 +175,15 @@ async function routes() {
     });
   return {
     post: (body: unknown) => collection.POST(json("POST", "/api/v1/projects", body)),
+    /** POST or PUT with a raw body and content type (malformed JSON, wrong type, too large). */
+    rawSave: (method: "POST" | "PUT", body: string, contentType: string, id?: string, token?: string) => {
+      const request = new Request(`http://localhost/api/v1/projects${id ? `/${id}` : ""}`, {
+        method,
+        headers: { "content-type": contentType, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body,
+      });
+      return method === "POST" ? collection.POST(request) : item.PUT(request, ctx(id!));
+    },
     get: (id: string) => item.GET(new Request(`http://localhost/api/v1/projects/${id}`), ctx(id)),
     put: (id: string, body: unknown, token?: string) =>
       item.PUT(json("PUT", `/api/v1/projects/${id}`, body, token ? { authorization: `Bearer ${token}` } : {}), ctx(id)),
@@ -735,5 +745,60 @@ describe("invalid input to any write endpoint: 422, per-field errors, nothing wr
     expect(body.error.code).toBe("validation_failed");
     expect(body.error.fields).toEqual(fields);
     expect([...store.entries()]).toEqual(snapshot);
+  });
+});
+
+describe("POST and PUT refuse input before writing (ticket 05)", () => {
+  /** The live version no longer offers the demo's thermal envelope option; the bundled copy still does. */
+  function liveWithoutDemoEnvelope() {
+    const vulnerability = structuredClone(vulnerabilityRules);
+    const envelope = vulnerability.characteristics.find((c) => c.id === "thermalEnvelope")!;
+    const removed = DEMO_PROJECT.characteristics.thermalEnvelope;
+    expect(envelope.options.some((o) => o.id === removed)).toBe(true);
+    envelope.options = envelope.options.filter((o) => o.id !== removed);
+    return { ...LIVE, data: { ...LIVE.data, vulnerability } };
+  }
+
+  it("POST: 422 for an option the bundled data has but the live dataset does not; nothing is written", async () => {
+    live = liveWithoutDemoEnvelope();
+    const api = await routes();
+    const res = await api.post(SAVE);
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.fields).toEqual({ thermalEnvelope: "Select a value for thermal envelope." });
+    expect(store.size).toBe(0);
+  });
+
+  it("PUT: 422 for an option the live dataset no longer has; the saved project is unchanged", async () => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const before = structuredClone(store.get(created.id)!);
+    live = liveWithoutDemoEnvelope();
+    const res = await api.put(created.id, SAVE, created.editToken);
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.fields).toEqual({ thermalEnvelope: "Select a value for thermal envelope." });
+    expect(store.get(created.id)).toEqual(before);
+  });
+
+  const malformed = [
+    ["malformed JSON", "{ not json", "application/json", 400],
+    ["a body that is not an object", "[1, 2]", "application/json", 400],
+    ["a content type other than JSON", JSON.stringify(SAVE), "text/plain", 415],
+    ["a body over the size limit", JSON.stringify({ ...SAVE, pad: "x".repeat(MAX_JSON_BODY_BYTES) }), "application/json", 413],
+  ] as const;
+
+  it.each(malformed)("POST: %s is refused (%i) and nothing is written", async (_name, body, contentType, status) => {
+    const api = await routes();
+    const res = await api.rawSave("POST", body, contentType);
+    expect(res.status).toBe(status);
+    expect(store.size).toBe(0);
+  });
+
+  it.each(malformed)("PUT: %s is refused (%i); the saved project is unchanged", async (_name, body, contentType, status) => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const before = structuredClone(store.get(created.id)!);
+    const res = await api.rawSave("PUT", body, contentType, created.id, created.editToken);
+    expect(res.status).toBe(status);
+    expect(store.get(created.id)).toEqual(before);
   });
 });
