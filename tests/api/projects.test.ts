@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/data";
 import { DEMO_PROJECT } from "@/lib/demo-project";
 import { calculateSnapshot, type InputSnapshot } from "@/lib/snapshot";
-import { ENDPOINTS } from "@/lib/server/api-contract";
+import { ENDPOINTS, type HttpMethod } from "@/lib/server/api-contract";
+import { expectMatchesContract } from "./contract-check";
 import type { LoadedDataset } from "@/lib/server/datasets";
 import type { StoredProject } from "@/lib/server/projects";
 import { hashEditToken } from "@/lib/server/project-access";
@@ -173,42 +174,44 @@ async function routes() {
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
     });
+  // Every response, errors included, is checked against the API contract (ticket 06).
+  const c = (method: HttpMethod, path: string) => async (res: Response | Promise<Response>) =>
+    expectMatchesContract(await res, method, path);
+  const item_ = "/api/v1/projects/{id}";
+  const token = (t?: string): Record<string, string> => (t ? { authorization: `Bearer ${t}` } : {});
   return {
-    post: (body: unknown) => collection.POST(json("POST", "/api/v1/projects", body)),
+    post: (body: unknown) => c("POST", "/api/v1/projects")(collection.POST(json("POST", "/api/v1/projects", body))),
     /** POST or PUT with a raw body and content type (malformed JSON, wrong type, too large). */
-    rawSave: (method: "POST" | "PUT", body: string, contentType: string, id?: string, token?: string) => {
+    rawSave: (method: "POST" | "PUT", body: string, contentType: string, id?: string, t?: string) => {
       const request = new Request(`http://localhost/api/v1/projects${id ? `/${id}` : ""}`, {
         method,
-        headers: { "content-type": contentType, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        headers: { "content-type": contentType, ...token(t) },
         body,
       });
-      return method === "POST" ? collection.POST(request) : item.PUT(request, ctx(id!));
+      return method === "POST"
+        ? c("POST", "/api/v1/projects")(collection.POST(request))
+        : c("PUT", item_)(item.PUT(request, ctx(id!)));
     },
-    get: (id: string) => item.GET(new Request(`http://localhost/api/v1/projects/${id}`), ctx(id)),
-    put: (id: string, body: unknown, token?: string) =>
-      item.PUT(json("PUT", `/api/v1/projects/${id}`, body, token ? { authorization: `Bearer ${token}` } : {}), ctx(id)),
-    del: (id: string, token?: string) =>
-      item.DELETE(
-        new Request(`http://localhost/api/v1/projects/${id}`, {
-          method: "DELETE",
-          headers: token ? { authorization: `Bearer ${token}` } : {},
-        }),
-        ctx(id),
+    get: (id: string) => c("GET", item_)(item.GET(new Request(`http://localhost/api/v1/projects/${id}`), ctx(id))),
+    put: (id: string, body: unknown, t?: string) =>
+      c("PUT", item_)(item.PUT(json("PUT", `/api/v1/projects/${id}`, body, token(t)), ctx(id))),
+    del: (id: string, t?: string) =>
+      c("DELETE", item_)(
+        item.DELETE(new Request(`http://localhost/api/v1/projects/${id}`, { method: "DELETE", headers: token(t) }), ctx(id)),
       ),
-    claim: (id: string, token?: string) =>
-      claimRoute.POST(
-        new Request(`http://localhost/api/v1/projects/${id}/claim`, {
-          method: "POST",
-          headers: token ? { authorization: `Bearer ${token}` } : {},
-        }),
-        ctx(id),
+    claim: (id: string, t?: string) =>
+      c("POST", "/api/v1/projects/{id}/claim")(
+        claimRoute.POST(new Request(`http://localhost/api/v1/projects/${id}/claim`, { method: "POST", headers: token(t) }), ctx(id)),
       ),
-    deleteAccount: () => account.DELETE(),
-    list: (query = "") => collection.GET(new Request(`http://localhost/api/v1/projects${query}`)),
-    rename: (id: string, body: unknown, token?: string) =>
-      item.PATCH(json("PATCH", `/api/v1/projects/${id}`, body, token ? { authorization: `Bearer ${token}` } : {}), ctx(id)),
+    deleteAccount: () => c("DELETE", "/api/v1/account")(account.DELETE()),
+    list: (query = "") =>
+      c("GET", "/api/v1/projects")(collection.GET(new Request(`http://localhost/api/v1/projects${query}`))),
+    rename: (id: string, body: unknown, t?: string) =>
+      c("PATCH", item_)(item.PATCH(json("PATCH", `/api/v1/projects/${id}`, body, token(t)), ctx(id))),
     duplicate: (id: string) =>
-      duplicateRoute.POST(new Request(`http://localhost/api/v1/projects/${id}/duplicate`, { method: "POST" }), ctx(id)),
+      c("POST", "/api/v1/projects/{id}/duplicate")(
+        duplicateRoute.POST(new Request(`http://localhost/api/v1/projects/${id}/duplicate`, { method: "POST" }), ctx(id)),
+      ),
   };
 }
 
