@@ -57,6 +57,9 @@ async function main() {
     console.log(
       `Unchanged: this data is already version ${result.version}${result.isLive ? " (live)" : ""}. Nothing was written.`,
     );
+    if (!result.isLive) {
+      console.log(`Version ${result.version} is not the live version. To make it live: npm run db:promote ${result.version}`);
+    }
   } else {
     console.log(`Imported dataset version ${result.version} (${result.id}), checksum ${result.checksum}.`);
     console.log(`It is not live yet. To make it live: npm run db:promote ${result.version}`);

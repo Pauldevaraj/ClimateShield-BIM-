@@ -29,6 +29,13 @@
       "when": 1796305002955,
       "tag": "0003_app_cannot_edit_promotions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796341970976,
+      "tag": "0004_app_cannot_edit_datasets",
+      "breakpoints": true
     }
   ]
 }
