@@ -175,7 +175,8 @@ export function AppChrome({ children, banner }: { children: ReactNode; banner?: 
  */
 function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
   const {
-    data: { climate: climateDataset, vulnerability: vulnerabilityRules, interventions: interventionRules },
+    data: { version: dataVersion, climate: climateDataset, vulnerability: vulnerabilityRules, interventions: interventionRules },
+    status: dataStatus,
   } = useReferenceData();
   const [draft, setDraft] = useState<FormDraft>(() => toDraft(initial?.project.input ?? DEMO_PROJECT));
   const [appliedHazards, setAppliedHazards] = useState<HazardId[]>(() => initial?.project.appliedHazards ?? []);
@@ -215,27 +216,41 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
 
   const errors: ValidationErrors = { ...serverErrors, ...(validation.ok ? {} : validation.errors) };
   const hasErrors = Object.keys(errors).length > 0;
+  /** An edit makes the last save's message out of date (but a save in flight keeps its status). */
+  const clearSaveStatus = () => setSaveStatus((s) => (s.state === "saving" ? s : { state: "idle" }));
   const editDraft = (next: FormDraft) => {
     setServerErrors({});
+    clearSaveStatus();
     setDraft(next);
   };
+  const firstErrorField = [...FORM_FIELDS].find((key) => key in serverErrors) ?? null;
 
   const current: SaveRequest | null = input ? { input, appliedHazards } : null;
   const dirty = current !== null && saved !== null && requestKey(current) !== saved.request;
+  // Results on screen use the live dataset once it has loaded; a project saved with another version is stale.
+  const liveVersion = dataStatus === "live" ? dataVersion : null;
+  const stale =
+    saved !== null && liveVersion !== null && saved.datasetVersion !== liveVersion
+      ? { savedVersion: saved.datasetVersion, liveVersion }
+      : null;
 
-  /** Saves on the server, which recalculates with the live dataset. Nothing is sent while editing. */
-  const save = async () => {
+  /**
+   * Saves on the server, which recalculates with the live dataset. Nothing is sent while editing.
+   * `asNew`: creates a new project even though one was saved (after a 403 or 404 on update).
+   */
+  const save = async (asNew = false) => {
     if (!current) return;
     setSaveStatus({ state: "saving" });
-    const result = saved ? await updateProject(saved.id, saved.editToken, current) : await createProject(current);
+    const target = asNew ? null : saved;
+    const result = target ? await updateProject(target.id, target.editToken, current) : await createProject(current);
     if (!result.ok) {
       if (result.failure.kind === "validation") setServerErrors(formErrors(result.failure.fields));
       setSaveStatus({ state: "failed", failure: result.failure });
       return;
     }
     const project = result.value;
-    const editToken = saved ? saved.editToken : ((project as CreatedProject).editToken ?? null);
-    if (!saved) {
+    const editToken = target ? target.editToken : ((project as CreatedProject).editToken ?? null);
+    if (!target) {
       if (editToken) rememberEditToken(project.id, editToken);
       window.history.replaceState(null, "", projectPath(project.id));
     }
@@ -244,12 +259,16 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
   };
 
   const reset = () => {
+    setServerErrors({});
+    clearSaveStatus();
     setDraft(toDraft(DEMO_PROJECT));
     setAppliedHazards([]);
   };
 
-  const toggleIntervention = (hazard: HazardId) =>
+  const toggleIntervention = (hazard: HazardId) => {
+    clearSaveStatus();
     setAppliedHazards((prev) => (prev.includes(hazard) ? prev.filter((h) => h !== hazard) : [...prev, hazard]));
+  };
 
   const location = climateDataset.locations.find((l) => l.id === draft.location);
   const buildingType = vulnerabilityRules.buildingTypes.find((b) => b.id === draft.buildingType);
@@ -309,10 +328,13 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
                 }
               }
               dirty={dirty}
+              stale={stale}
               canSave={current !== null}
               online={online}
               status={saveStatus}
-              onSave={save}
+              onSave={() => save()}
+              onSaveAsNew={() => save(true)}
+              firstErrorField={firstErrorField}
               signInToSave={
                 account.state === "signed-out"
                   ? { href: "/sign-in?next=%2F", onLeave: () => keepPendingInputs({ draft, appliedHazards }) }
