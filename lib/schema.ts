@@ -7,8 +7,9 @@
  * form rejects, or the reverse. Safe to import on the client.
  *
  * Characteristic options are checked against the rules passed in: in the
- * browser the bundled dataset until the reference-data API (#21) supplies the
- * live one; on the server always the live dataset version (#6).
+ * browser the live dataset from the reference-data API (#21), or the bundled
+ * copy until it arrives or when offline; on the server always the live
+ * dataset version (#6).
  */
 import * as z from "zod/mini";
 import {
