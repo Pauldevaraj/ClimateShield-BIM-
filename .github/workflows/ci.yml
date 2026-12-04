@@ -8,7 +8,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -50,7 +50,7 @@ jobs:
       DATABASE_MIGRATION_URL: postgresql://neondb_owner:owner@localhost:5432/neondb
       TEST_DATABASE_URL: postgresql://neondb_owner:owner@localhost:5432/neondb
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -153,7 +153,7 @@ jobs:
             echo "::warning::NEON_API_KEY or NEON_PROJECT_ID is not set: the migration and API integration tests did NOT run, although this job shows as passed. See docs/database.md."
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.neon.outputs.enabled == 'true'
       - uses: actions/setup-node@v6
         if: steps.neon.outputs.enabled == 'true'
