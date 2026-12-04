@@ -7,7 +7,7 @@ import { AppChrome, ClimateShieldApp, type EditableProject } from "@/components/
 import { ExportPdfButton } from "@/components/export-pdf-button";
 import { AssumptionsPanel } from "@/components/assumptions-panel";
 import { Recommendations } from "@/components/recommendations";
-import { ReferenceDataProvider, useReferenceData } from "@/components/reference-data-provider";
+import { REFERENCE_DATA_TIMEOUT_MS, ReferenceDataProvider, useReferenceData } from "@/components/reference-data-provider";
 import { RiskDashboard } from "@/components/risk-dashboard";
 import { CopyLinkButton, formatSavedAt, OfflineBanner, useOnline } from "@/components/save-bar";
 import { ScenarioChart } from "@/components/scenario-chart";
@@ -218,18 +218,26 @@ const scoreText = (h: HazardResult | undefined) => (h && h.status === "available
 function OlderDatasetNotice({ project, liveVersion }: { project: SavedProject; liveVersion: string }) {
   const { hazardLabel } = useReferenceData();
   const [state, setState] = useState<
-    { state: "idle" } | { state: "loading" } | { state: "failed" } | { state: "done"; hazards: HazardResult[]; overall: string }
+    | { state: "idle" }
+    | { state: "loading" }
+    | { state: "failed" }
+    | { state: "done"; version: string; hazards: HazardResult[]; overall: string }
   >({ state: "idle" });
 
   const recalculate = async () => {
     setState({ state: "loading" });
     try {
-      const res = await fetch("/api/v1/reference-data", { headers: { accept: "application/json" } });
+      const res = await fetch("/api/v1/reference-data", {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(REFERENCE_DATA_TIMEOUT_MS),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = parseReferenceData(((await res.json()) as { data: unknown }).data);
       const fresh = calculateSnapshot(project.input, project.appliedHazards, data).assessment;
       setState({
         state: "done",
+        // The version actually fetched: it may be newer than the one named when the page opened.
+        version: data.version,
         hazards: fresh.hazards,
         overall: fresh.overall.status === "available" ? String(fresh.overall.score) : "unavailable",
       });
@@ -239,11 +247,25 @@ function OlderDatasetNotice({ project, liveVersion }: { project: SavedProject; l
   };
 
   const saved = project.result.assessment;
+  const announcement =
+    state.state === "loading"
+      ? "Recalculating with the live dataset…"
+      : state.state === "failed"
+        ? "The live dataset couldn't be loaded. Try again when you're online."
+        : state.state === "done"
+          ? `Recalculated with dataset ${state.version}: overall priority ${state.overall}, saved ${
+              saved.overall.status === "available" ? saved.overall.score : "unavailable"
+            }. The comparison table is shown below.`
+          : "";
   return (
     <section
       aria-labelledby="older-dataset-title"
       className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
     >
+      {/* Always mounted, so each change of state is announced. */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       <h2 id="older-dataset-title" className="flex items-center gap-2 font-bold">
         <AlertTriangle className="size-4" aria-hidden="true" /> Assessed with an older dataset
       </h2>
@@ -272,12 +294,12 @@ function OlderDatasetNotice({ project, liveVersion }: { project: SavedProject; l
       {state.state === "done" && (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[320px] border-collapse bg-white text-left">
-            <caption className="sr-only">Saved scores compared with dataset {liveVersion}</caption>
+            <caption className="sr-only">Saved scores compared with dataset {state.version}</caption>
             <thead>
               <tr className="border-b">
                 <th scope="col" className="px-2 py-2">Hazard</th>
                 <th scope="col" className="px-2 py-2">Saved ({project.datasetVersion})</th>
-                <th scope="col" className="px-2 py-2">Dataset {liveVersion}</th>
+                <th scope="col" className="px-2 py-2">Dataset {state.version}</th>
               </tr>
             </thead>
             <tbody>

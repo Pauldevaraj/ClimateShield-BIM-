@@ -181,7 +181,8 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
               <div
                 role="radiogroup"
                 aria-labelledby="field-horizon"
-                aria-describedby="field-horizon-help"
+                aria-invalid={errors.horizon ? true : undefined}
+                aria-describedby={errors.horizon ? "field-horizon-help field-horizon-error" : "field-horizon-help"}
                 className={cn(
                   "grid grid-cols-4 overflow-hidden rounded-md border border-input",
                   errors.horizon && "border-2 border-destructive",

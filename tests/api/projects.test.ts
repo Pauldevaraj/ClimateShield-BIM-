@@ -320,6 +320,29 @@ describe("GET /api/v1/projects/{id}", () => {
   });
 });
 
+describe("a project saved before a newer dataset is promoted", () => {
+  it("reopens on its saved version, names the live one, and re-saving the same input moves it to the live version", async () => {
+    const api = await routes();
+    const created = (await (await api.post(SAVE)).json()).data;
+    const NEWER: LoadedDataset = { ...LIVE, id: "dataset-newer", version: `${LIVE.version}-newer`, checksum: "d".repeat(64) };
+    live = NEWER;
+
+    const reopened = (await (await api.get(created.id)).json()).data;
+    expect(reopened.datasetVersion).toBe(LIVE.version);
+    expect(reopened.liveDatasetVersion).toBe(NEWER.version);
+    expect(reopened.result).toEqual(created.result);
+
+    // The editor's Save with no other change (ticket 07 review): same input, stored on the live version.
+    const res = await api.put(created.id, SAVE, created.editToken);
+    expect(res.status).toBe(200);
+    const resaved = (await res.json()).data;
+    expect(resaved.datasetVersion).toBe(NEWER.version);
+    expect(resaved.liveDatasetVersion).toBe(NEWER.version);
+    expect(resaved.input).toEqual(DEMO_PROJECT);
+    expect(resaved.appliedHazards).toEqual(created.appliedHazards);
+  });
+});
+
 describe("PUT and DELETE /api/v1/projects/{id}", () => {
   it("403 without the edit token or with a wrong one; nothing changes", async () => {
     const api = await routes();
