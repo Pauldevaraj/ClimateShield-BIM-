@@ -4,9 +4,10 @@
 // lets CI's "database" job run the API integration tests on every pull
 // request against its own Postgres service, with no Neon secrets.
 //
-// Neon's batch() runs its queries in one transaction; here they run in order
-// on one client inside BEGIN/COMMIT, which is the same for these tests.
-// The real Neon driver is still exercised by the "migrations" job.
+// Neon's batch() runs its queries atomically; here they only run in order, on
+// pooled connections, with no transaction. No test here depends on a batch
+// rolling back. Atomicity, and the real Neon driver, are exercised by the
+// "migrations" job on a Neon branch.
 import { vi } from "vitest";
 
 vi.mock("@/lib/server/db", async (importOriginal) => {
