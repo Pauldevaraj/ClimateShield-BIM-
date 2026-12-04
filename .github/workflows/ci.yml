@@ -103,6 +103,27 @@ jobs:
           npx vitest run tests/db --reporter=default --reporter=json --outputFile=db-tests.json
           node scripts/assert-tests-ran.mjs db-tests.json
 
+      # The API integration tests on every pull request, with no secrets (ticket 06):
+      # the real route handlers and queries against this Postgres, through
+      # node-postgres (tests/support/node-postgres-db.ts), as the app role, after a
+      # real import and promote. The Neon HTTP driver itself is tested in "migrations".
+      - name: Import and promote the datasets
+        env:
+          DATABASE_URL: postgresql://climateshield_app:app@localhost:5432/neondb
+          PROMOTED_BY: ci
+        run: |
+          set -euo pipefail
+          npm run db:import
+          npm run db:promote -- "$(jq -r .meta.version data/climate-scenarios.json)"
+
+      - name: API integration tests
+        env:
+          TEST_DB_DRIVER: pg
+          TEST_DATABASE_URL: postgresql://climateshield_app:app@localhost:5432/neondb
+        run: |
+          npx vitest run tests/api/api.db.test.ts --reporter=default --reporter=json --outputFile=api-tests.json
+          node scripts/assert-tests-ran.mjs api-tests.json
+
   # Applies every migration to a throwaway Neon branch made from production
   # (so new migrations are tested against the real schema), runs the database
   # tests, imports and promotes the datasets, runs the API integration tests,
