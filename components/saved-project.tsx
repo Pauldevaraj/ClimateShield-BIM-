@@ -190,7 +190,7 @@ function SavedProjectView({ project, canEdit, onEdit, onCopy }: ViewProps) {
             Results as saved, calculated on the server with synthetic dataset {project.datasetVersion}.
           </p>
           <div id="scores" className="scroll-mt-16">
-            <RiskDashboard assessment={result.assessment} />
+            <RiskDashboard assessment={result.assessment} explanation={result.explanation} />
           </div>
           <div id="scenarios" className="scroll-mt-16">
             <ScenarioChart byHorizon={result.scenarioSweep} selectedHorizon={project.input.horizon} />

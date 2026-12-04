@@ -16,6 +16,7 @@ import type {
   Ordinal,
   ProjectInput,
   Recommendation,
+  RiskBandDefinition,
   VulnerabilityRules,
 } from "@/lib/types";
 
@@ -27,6 +28,10 @@ export interface HazardExplanation {
   option: string | null;
   /** The option's vulnerability before the building-type adjustment; null if unavailable. */
   baseVulnerability: Ordinal | null;
+  /** The characteristic's label in that dataset version. Absent from results saved before 4 December 2026. */
+  characteristicLabel?: string;
+  /** The option's label in that dataset version; null if unavailable. Absent from results saved before 4 December 2026. */
+  optionLabel?: string | null;
 }
 
 /** Where the values came from, as stored with the result (ticket 08). */
@@ -37,6 +42,14 @@ export interface SnapshotExplanation {
   criticalityAdjustment: number;
   /** The location's synthetic provenance note. */
   locationProvenance: string;
+  /**
+   * Labels and band ranges as they were in that dataset version, so a saved
+   * explanation never mixes in another version's values. Absent from results
+   * saved before 4 December 2026: `completeExplanation` fills them in.
+   */
+  locationName?: string;
+  buildingTypeLabel?: string;
+  riskBands?: RiskBandDefinition[];
   hazards: HazardExplanation[];
 }
 
@@ -66,7 +79,14 @@ export interface SnapshotData {
   interventions: InterventionRules;
 }
 
-function explain(input: ProjectInput, { climate, vulnerability }: SnapshotData): SnapshotExplanation {
+/**
+ * How each hazard's score was derived from the given data (ticket 08). The
+ * server stores it with every save; the browser shows it for live results.
+ */
+export function explainInput(
+  input: ProjectInput,
+  { climate, vulnerability }: Pick<SnapshotData, "climate" | "vulnerability">,
+): Required<Omit<SnapshotExplanation, "hazards">> & { hazards: Required<HazardExplanation>[] } {
   const buildingType = vulnerability.buildingTypes.find((b) => b.id === input.buildingType);
   const location = climate.locations.find((l) => l.id === input.location);
   return {
@@ -74,17 +94,45 @@ function explain(input: ProjectInput, { climate, vulnerability }: SnapshotData):
     datasetStatus: climate.meta.status,
     criticalityAdjustment: buildingType?.criticalityAdjustment ?? 0,
     locationProvenance: location?.provenance ?? "",
+    locationName: location?.name ?? input.location,
+    buildingTypeLabel: buildingType?.label ?? input.buildingType,
+    riskBands: climate.riskBands.bands.map((b) => ({ ...b })),
     hazards: (Object.keys(vulnerability.hazardCharacteristic) as HazardId[]).map((hazard) => {
       const characteristic = vulnerability.hazardCharacteristic[hazard];
       const option = input.characteristics[characteristic] ?? null;
       const def = vulnerability.characteristics.find((c) => c.id === characteristic);
+      const chosen = def?.options.find((o) => o.id === option);
       return {
         hazard,
         characteristic,
         option,
-        baseVulnerability: def?.options.find((o) => o.id === option)?.vulnerability ?? null,
+        baseVulnerability: chosen?.vulnerability ?? null,
+        characteristicLabel: def?.label ?? characteristic,
+        optionLabel: chosen?.label ?? null,
       };
     }),
+  };
+}
+
+/**
+ * A stored explanation with anything an older save lacks filled in from the
+ * given data. What was stored always wins, so the numbers shown are the saved ones.
+ */
+export function completeExplanation(
+  stored: SnapshotExplanation,
+  input: ProjectInput,
+  data: Pick<SnapshotData, "climate" | "vulnerability">,
+): ReturnType<typeof explainInput> {
+  const fallback = explainInput(input, data);
+  const defined = <T extends object>(o: T) =>
+    Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+  return {
+    ...fallback,
+    ...defined({ ...stored, hazards: undefined }),
+    hazards: fallback.hazards.map((f) => ({
+      ...f,
+      ...defined(stored.hazards.find((h) => h.hazard === f.hazard) ?? {}),
+    })),
   };
 }
 
@@ -101,6 +149,6 @@ export function calculateSnapshot(
     designLifeEndYear: designLifeEndYear(input.designLifespan),
     recommendations: buildRecommendations(assessment, interventions, vulnerability),
     interventionComparison: compareInterventions(input, appliedHazards, climate, vulnerability, interventions),
-    explanation: explain(input, data),
+    explanation: explainInput(input, data),
   };
 }

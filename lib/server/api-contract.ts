@@ -346,6 +346,16 @@ const SnapshotExplanation = named(
       datasetStatus: z.literal("synthetic-demonstration"),
       criticalityAdjustment: z.number().int().min(0).max(1),
       locationProvenance: z.string(),
+      // Labels and band ranges as in that dataset version; absent from results saved before 4 December 2026.
+      locationName: z.string().optional(),
+      buildingTypeLabel: z.string().optional(),
+      riskBands: z
+        .array(
+          z
+            .object({ band: z.enum(RISK_BAND_IDS), label: z.string(), min: z.number().int(), max: z.number().int() })
+            .strict(),
+        )
+        .optional(),
       hazards: z
         .array(
           z
@@ -354,6 +364,8 @@ const SnapshotExplanation = named(
               characteristic: z.enum(CHARACTERISTIC_IDS),
               option: z.string().nullable(),
               baseVulnerability: ordinal.nullable(),
+              characteristicLabel: z.string().optional(),
+              optionLabel: z.string().nullable().optional(),
             })
             .strict(),
         )
