@@ -2610,6 +2610,49 @@
           "locationProvenance": {
             "type": "string"
           },
+          "locationName": {
+            "type": "string"
+          },
+          "buildingTypeLabel": {
+            "type": "string"
+          },
+          "riskBands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "band": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "moderate",
+                    "high",
+                    "very-high"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "band",
+                "label",
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            }
+          },
           "hazards": {
             "minItems": 5,
             "maxItems": 5,
@@ -2653,6 +2696,15 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "characteristicLabel": {
+                  "type": "string"
+                },
+                "optionLabel": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 }
               },

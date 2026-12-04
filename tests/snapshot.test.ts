@@ -6,7 +6,7 @@ import { climateDataset, interventionRules, vulnerabilityRules } from "@/lib/dat
 import { DEMO_PROJECT } from "@/lib/demo-project";
 import { buildRecommendations } from "@/lib/recommendations";
 import { designLifeEndYear } from "@/lib/risk-engine";
-import { calculateSnapshot } from "@/lib/snapshot";
+import { calculateSnapshot, completeExplanation, type SnapshotExplanation } from "@/lib/snapshot";
 import { BUILDING_TYPES, HAZARD_IDS, HORIZONS, LOCATION_IDS, type ProjectInput } from "@/lib/types";
 
 const DATA = { climate: climateDataset, vulnerability: vulnerabilityRules, interventions: interventionRules };
@@ -53,6 +53,63 @@ describe("ticket 08: score explanation", () => {
         expect(Math.min(5, e.baseVulnerability! + explanation.criticalityAdjustment)).toBe(h.vulnerability);
       }
     }
+  });
+
+  it("stores the labels and band ranges of that dataset version, so a saved explanation needs no other data", () => {
+    const { explanation } = calculateSnapshot(DEMO_PROJECT, [], DATA);
+    expect(explanation.locationName).toBe("Shah Alam");
+    expect(explanation.buildingTypeLabel).toBe("Healthcare facility");
+    expect(explanation.riskBands).toEqual(climateDataset.riskBands.bands);
+    const flooding = explanation.hazards.find((h) => h.hazard === "flooding")!;
+    expect(flooding.characteristicLabel).toBe("Floor elevation relative to assumed flood level");
+    expect(flooding.optionLabel).toBe("At assumed flood level");
+  });
+
+  it("fills in what a result saved before the labels were stored lacks, keeping every stored value", () => {
+    const full = calculateSnapshot(DEMO_PROJECT, [], DATA).explanation;
+    const older: SnapshotExplanation = {
+      datasetVersion: "0.1.0",
+      datasetStatus: full.datasetStatus,
+      criticalityAdjustment: full.criticalityAdjustment,
+      locationProvenance: "Stored note.",
+      hazards: full.hazards.map(({ hazard, characteristic, option, baseVulnerability }) => ({
+        hazard,
+        characteristic,
+        option,
+        baseVulnerability,
+      })),
+    };
+    const complete = completeExplanation(older, DEMO_PROJECT, DATA);
+    expect(complete.datasetVersion).toBe("0.1.0");
+    expect(complete.locationProvenance).toBe("Stored note.");
+    expect(complete.locationName).toBe("Shah Alam");
+    expect(complete.riskBands).toEqual(climateDataset.riskBands.bands);
+    expect(complete.hazards).toEqual(full.hazards);
+    // A stored value always wins over the data it is completed from.
+    const saved = { ...full, hazards: full.hazards.map((h) => ({ ...h, optionLabel: "Saved label" })) };
+    expect(completeExplanation(saved, DEMO_PROJECT, DATA).hazards.every((h) => h.optionLabel === "Saved label")).toBe(true);
+  });
+
+  it("takes no number from other data: a hazard missing from a stored explanation gets no option or base value", () => {
+    const full = calculateSnapshot(DEMO_PROJECT, [], DATA).explanation;
+    const partial = { ...full, hazards: full.hazards.filter((h) => h.hazard !== "flooding") };
+    const flooding = completeExplanation(partial, DEMO_PROJECT, DATA).hazards.find((h) => h.hazard === "flooding")!;
+    expect(flooding).toMatchObject({ option: null, baseVulnerability: null, optionLabel: null });
+  });
+
+  it("looks labels up by the stored characteristic and option, not by today's input", () => {
+    const full = calculateSnapshot(DEMO_PROJECT, [], DATA).explanation;
+    const older: SnapshotExplanation = {
+      ...full,
+      hazards: full.hazards.map(({ hazard, characteristic, baseVulnerability }) =>
+        hazard === "flooding"
+          ? { hazard, characteristic, option: "below", baseVulnerability: 5 }
+          : { hazard, characteristic, option: null, baseVulnerability },
+      ),
+    };
+    const flooding = completeExplanation(older, DEMO_PROJECT, DATA).hazards.find((h) => h.hazard === "flooding")!;
+    expect(flooding.optionLabel).toBe("Below assumed flood level");
+    expect(flooding.baseVulnerability).toBe(5);
   });
 });
 

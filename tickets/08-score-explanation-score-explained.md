@@ -26,7 +26,18 @@ Show how each hazard score was worked out, for live results and for saved projec
 - [ ] Accessibility rules in architecture §10.2 still hold: labelled inputs, errors linked with `aria-describedby` and announced, bands never shown by colour alone, chart has a text/table equivalent.
 - [ ] The under-three-minute demo walkthrough (architecture §12.2) passes on desktop and at 390 px, including with the network disconnected after page load.
 
-**Status (3 December 2026).** The backend part is built: `calculateSnapshot` (lib/snapshot.ts) stores it with every save, tested in tests/snapshot.test.ts, tests/parity.test.ts and tests/api/projects.test.ts. The screen already matched its mockup in the MVP; the remaining boxes are ticked after checking the preview.
+**Status (3 December 2026).** The backend part is built: `calculateSnapshot` (lib/snapshot.ts) stores it with every save, tested in tests/snapshot.test.ts, tests/parity.test.ts and tests/api/projects.test.ts.
+
+**Status (4 December 2026).** A review found the screen did not yet meet the ticket, and branch `ticket-08-score-explanation` fixes it:
+- A saved project's explanation is now drawn from its stored snapshot, not re-read from reference data (which could fall back to another dataset version). The snapshot now also stores the labels and band ranges of its dataset version; results saved before this fill in only those labels from reference data, never the numbers.
+- The panel shows the source: the dataset version and the location's synthetic provenance note. Provenance is per location, not per value: the datasets hold one note per location, and adding one per value would be a data change outside this ticket.
+- The building-type adjustment always shows (+0 or +1), and "capped at 5" only when the cap changed the value.
+- Each toggle's `aria-controls` points at a panel that is always on the page, hidden when collapsed.
+- Raw score and band per hazard are stored in the same snapshot's `assessment`, so they are not copied into the explanation.
+- Not done: the mockup's short characteristic names (for example "Drainage: Typical"). The datasets have no short names, so the full labels stay.
+- Tests: tests/components/risk-dashboard.test.tsx (live, saved, +0, cap, `aria-controls`) and tests/snapshot.test.ts.
+
+The two remaining boxes are ticked after checking the preview.
 
 ## Depends on
 #9

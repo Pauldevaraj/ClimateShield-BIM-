@@ -15,6 +15,7 @@ import { useAccount } from "@/lib/account";
 import { DEMO_PROJECT } from "@/lib/demo-project";
 import { buildRecommendations, compareInterventions } from "@/lib/recommendations";
 import { assessAcrossHorizons, assessProject } from "@/lib/risk-engine";
+import { explainInput } from "@/lib/snapshot";
 import {
   createProject,
   projectPath,
@@ -223,6 +224,7 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
       byHorizon: assessAcrossHorizons(input, climateDataset, vulnerabilityRules),
       recommendations: buildRecommendations(assessment, interventionRules, vulnerabilityRules),
       scenario: compareInterventions(input, appliedHazards, climateDataset, vulnerabilityRules, interventionRules),
+      explanation: explainInput(input, { climate: climateDataset, vulnerability: vulnerabilityRules }),
     };
   }, [input, appliedHazards, climateDataset, vulnerabilityRules, interventionRules]);
 
@@ -408,7 +410,7 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
             {derived ? (
               <>
                 <div id="scores" className="scroll-mt-16">
-                  <RiskDashboard assessment={derived.assessment} />
+                  <RiskDashboard assessment={derived.assessment} explanation={derived.explanation} />
                 </div>
                 <div id="scenarios" className="scroll-mt-16">
                   <ScenarioChart byHorizon={derived.byHorizon} selectedHorizon={derived.assessment.input.horizon} />

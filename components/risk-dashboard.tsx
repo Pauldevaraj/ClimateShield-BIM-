@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Info } from "lucide-react";
 import { RiskBadge } from "@/components/risk-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useReferenceData } from "@/components/reference-data-provider";
 import { designLifeEndYear } from "@/lib/risk-engine";
+import { completeExplanation, type SnapshotExplanation } from "@/lib/snapshot";
 import type { Assessment, AvailableHazardResult, HazardResult, RiskBand } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -23,38 +24,54 @@ const SCORE_TEXT: Record<RiskBand, string> = {
   "very-high": "text-risk-very-high",
 };
 
-function Breakdown({ result, assessment }: { result: AvailableHazardResult; assessment: Assessment }) {
-  const {
-    data: { climate: climateDataset, vulnerability: vulnerabilityRules },
-    characteristicDefinition,
-    hazardLabel,
-    riskBand,
-    bandLabel,
-  } = useReferenceData();
-  const location = climateDataset.locations.find((l) => l.id === assessment.input.location);
-  const def = characteristicDefinition(result.characteristic);
-  const option = def?.options.find((o) => o.id === result.characteristicOption);
-  const bt = vulnerabilityRules.buildingTypes.find((b) => b.id === assessment.input.buildingType);
-  const band = riskBand(result.band);
-  const label = hazardLabel(result.hazard).toLowerCase();
+type Explanation = ReturnType<typeof completeExplanation>;
 
-  const factors = [
+/** The building-type adjustment (D5) in words; "capped at 5" only when the cap changed the value. */
+function adjustmentText(base: number, explanation: Explanation): string {
+  const adjustment = explanation.criticalityAdjustment;
+  const type = explanation.buildingTypeLabel.toLowerCase();
+  if (adjustment === 0) return `, plus 0 (no criticality adjustment for ${type})`;
+  const capped = base + adjustment > 5;
+  return `, plus ${adjustment} for ${type} criticality${capped ? " (capped at 5)" : ""}`;
+}
+
+function Breakdown({
+  result,
+  assessment,
+  explanation,
+}: {
+  result: AvailableHazardResult;
+  assessment: Assessment;
+  explanation: Explanation;
+}) {
+  const { hazardLabel } = useReferenceData();
+  const hazard = explanation.hazards.find((h) => h.hazard === result.hazard);
+  const band = explanation.riskBands.find((b) => b.band === result.band);
+  const label = hazardLabel(result.hazard).toLowerCase();
+  const location = explanation.locationName;
+
+  const factors: { k: string; v: number; p: ReactNode }[] = [
     {
       k: "Severity",
       v: result.severity,
-      p: `Assumed ${label} intensity for ${location?.name} at the ${assessment.input.horizon} horizon (synthetic).`,
+      p: `Assumed ${label} intensity for ${location} at the ${assessment.input.horizon} horizon (synthetic).`,
     },
     {
       k: "× Exposure",
       v: result.exposure,
-      p: `Assumed site exposure for ${location?.name}. Held constant across horizons (synthetic).`,
+      p: `Assumed site exposure for ${location}. Held constant across horizons (synthetic).`,
     },
     {
       k: "× Vulnerability",
       v: result.vulnerability,
-      p: `${def?.label}: “${option?.label}” = ${option?.vulnerability}${
-        bt && bt.criticalityAdjustment > 0 ? `, plus ${bt.criticalityAdjustment} for ${bt.label.toLowerCase()} criticality (capped at 5)` : ""
-      }.`,
+      p: hazard?.baseVulnerability != null && hazard.optionLabel ? (
+        <>
+          {hazard.characteristicLabel} <strong>“{hazard.optionLabel}”</strong> = {hazard.baseVulnerability}
+          {adjustmentText(hazard.baseVulnerability, explanation)}.
+        </>
+      ) : (
+        "Derived from one building characteristic (synthetic)."
+      ),
     },
   ];
 
@@ -63,7 +80,7 @@ function Breakdown({ result, assessment }: { result: AvailableHazardResult; asse
       <h4 className="text-sm font-bold">How this score is calculated</h4>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         {factors.map((f) => (
-          <div key={f.k} className="rounded-md border bg-white p-3">
+          <div key={f.k} className="rounded-md border border-[#E2C9C9] bg-white p-3">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{f.k}</p>
             <p className="my-1 text-3xl font-bold tabular-nums">{f.v}</p>
             <p className="text-xs text-slate-700">{f.p}</p>
@@ -80,12 +97,17 @@ function Breakdown({ result, assessment }: { result: AvailableHazardResult; asse
         </li>
         <li aria-hidden="true" className="text-muted-foreground">→</li>
         <li className="rounded-md border bg-white px-3 py-1.5">
-          <strong>{bandLabel(result.band)}</strong> (band {band.min}–{band.max})
+          <strong>{band?.label ?? result.band}</strong>
+          {band ? ` (band ${band.min}–${band.max})` : ""}
         </li>
       </ol>
       <p className="mt-3 text-xs text-muted-foreground">
-        Only {def?.label.toLowerCase()} feeds {label} vulnerability, so no building characteristic is counted
-        twice. This is an illustrative ordinal index — not a probability or a validated engineering threshold.
+        Only {hazard ? hazard.characteristicLabel.toLowerCase() : "one building characteristic"} feeds {label}{" "}
+        vulnerability, so no building characteristic is counted twice. This is an illustrative ordinal index — not a probability or a validated engineering threshold.
+      </p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        <span className="font-semibold">Source:</span> synthetic dataset {explanation.datasetVersion}.{" "}
+        {explanation.locationProvenance}
       </p>
     </div>
   );
@@ -94,32 +116,30 @@ function Breakdown({ result, assessment }: { result: AvailableHazardResult; asse
 function HazardRow({
   result,
   assessment,
+  explanation,
   isTop,
   expanded,
   onToggle,
 }: {
   result: HazardResult;
   assessment: Assessment;
+  explanation: Explanation;
   isTop: boolean;
   expanded: boolean;
   onToggle: () => void;
 }) {
-  const {
-    data: { vulnerability: vulnerabilityRules },
-    characteristicDefinition,
-    hazardLabel,
-    optionLabel,
-  } = useReferenceData();
+  const { hazardLabel } = useReferenceData();
   const label = hazardLabel(result.hazard);
   const panelId = `calc-${result.hazard}`;
+  // Labels come from the explanation, so a saved project shows those of its own dataset version.
+  const explained = explanation.hazards.find((h) => h.hazard === result.hazard);
 
   if (result.status === "unavailable") {
-    const def = characteristicDefinition(vulnerabilityRules.hazardCharacteristic[result.hazard]);
     return (
       <li className="-mx-5 grid gap-x-4 gap-y-2 bg-slate-50 px-5 py-3.5 md:grid-cols-[minmax(150px,1.2fr)_minmax(190px,1.5fr)_minmax(100px,1fr)_56px_124px] md:items-center">
         <div>
           <h3 className="font-semibold">{label}</h3>
-          <p className="text-xs text-muted-foreground">{def?.label}</p>
+          <p className="text-xs text-muted-foreground">{explained?.characteristicLabel}</p>
         </div>
         <p className="text-sm">
           Missing: {result.missing.join(", ")}
@@ -144,13 +164,13 @@ function HazardRow({
             {isTop && <span className="ml-1 text-xs font-semibold text-muted-foreground">· top priority</span>}
           </h3>
           <p className="text-xs text-muted-foreground">
-            {characteristicDefinition(result.characteristic)?.label}:{" "}
-            {optionLabel(result.characteristic, result.characteristicOption)} ·{" "}
+            {explained?.characteristicLabel}: {explained?.optionLabel} ·{" "}
             <button
               type="button"
               onClick={onToggle}
               aria-expanded={expanded}
               aria-controls={panelId}
+              aria-label={`${expanded ? "Hide" : "Show"} calculation for ${label}`}
               className="font-semibold text-teal underline-offset-2 hover:underline"
             >
               {expanded ? "Hide calculation" : "Show calculation"}
@@ -169,24 +189,29 @@ function HazardRow({
           <RiskBadge band={result.band} />
         </div>
       </div>
-      {expanded && (
-        <div id={panelId}>
-          <Breakdown result={result} assessment={assessment} />
-        </div>
-      )}
+      <div id={panelId} hidden={!expanded}>
+        {expanded && <Breakdown result={result} assessment={assessment} explanation={explanation} />}
+      </div>
     </li>
   );
 }
 
-export function RiskDashboard({ assessment }: { assessment: Assessment }) {
+/**
+ * `explanation` is how each score was derived: the stored one for a saved
+ * project, or `explainInput` of the live data for live results (ticket 08).
+ */
+export function RiskDashboard({ assessment, explanation }: { assessment: Assessment; explanation: SnapshotExplanation }) {
   const {
     data: { climate: climateDataset, vulnerability: vulnerabilityRules },
     hazardLabel,
   } = useReferenceData();
+  const complete = useMemo(
+    () => completeExplanation(explanation, assessment.input, { climate: climateDataset, vulnerability: vulnerabilityRules }),
+    [explanation, assessment.input, climateDataset, vulnerabilityRules],
+  );
   const { input, overall, hazards } = assessment;
   const [expanded, setExpanded] = useState<string | null>(null);
-  const location = climateDataset.locations.find((l) => l.id === input.location);
-  const buildingType = vulnerabilityRules.buildingTypes.find((b) => b.id === input.buildingType);
+  const state = climateDataset.locations.find((l) => l.id === input.location)?.state;
   const lifeEnd = designLifeEndYear(input.designLifespan);
   const horizonBeforeLifeEnd = Number(input.horizon) < lifeEnd && input.horizon !== "2075";
   const scored = hazards.filter((h) => h.status === "available").length;
@@ -237,8 +262,8 @@ export function RiskDashboard({ assessment }: { assessment: Assessment }) {
             )}
             <div className="flex flex-wrap gap-2 text-xs">
               {[
-                location ? `${location.name}, ${location.state}` : null,
-                buildingType?.label,
+                state ? `${complete.locationName}, ${state}` : complete.locationName,
+                complete.buildingTypeLabel,
                 `${input.designLifespan}-year life (to ${lifeEnd})`,
                 `Horizon ${input.horizon}`,
               ]
@@ -269,7 +294,7 @@ export function RiskDashboard({ assessment }: { assessment: Assessment }) {
               </CardDescription>
             </div>
             <p className="text-xs text-muted-foreground">
-              Bands: Low 0–20 · Moderate 21–40 · High 41–60 · Very High 61–100 (provisional)
+              Bands: {complete.riskBands.map((b) => `${b.label} ${b.min}–${b.max}`).join(" · ")} (provisional)
             </p>
           </div>
         </CardHeader>
@@ -280,6 +305,7 @@ export function RiskDashboard({ assessment }: { assessment: Assessment }) {
                 key={h.hazard}
                 result={h}
                 assessment={assessment}
+                explanation={complete}
                 isTop={overall.status === "available" && overall.hazard === h.hazard}
                 expanded={expanded === h.hazard}
                 onToggle={() => setExpanded((e) => (e === h.hazard ? null : h.hazard))}

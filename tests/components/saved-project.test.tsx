@@ -78,3 +78,39 @@ describe("Saved project: assessed with an older dataset", () => {
     expect(within(notice()).getByRole("status").textContent).toMatch(/couldn't be loaded/);
   });
 });
+
+describe("Saved project: score explanation (ticket 08)", () => {
+  it("shows the stored explanation, even when the saved dataset version can't be loaded", async () => {
+    const stored = project.result.explanation;
+    const saved: SavedProject = {
+      ...project,
+      result: {
+        ...project.result,
+        explanation: {
+          ...stored,
+          datasetVersion: "0.1.0-saved",
+          locationProvenance: "Stored provenance note.",
+          locationName: "Shah Alam (as saved)",
+          hazards: stored.hazards.map((h) => ({ ...h, optionLabel: `${h.optionLabel} (as saved)` })),
+        },
+      },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === `/api/v1/projects/${ID}`) return json({ data: saved });
+        if (url.startsWith("/api/v1/reference-data")) return new Response(null, { status: 503 });
+        if (url.startsWith("/api/auth/get-session")) return new Response(null, { status: 404 });
+        return new Response(null, { status: 500 });
+      }),
+    );
+    render(<SavedProjectPage id={ID} />);
+    const toggle = await screen.findByRole("button", { name: "Show calculation for Flooding" });
+    expect(toggle.parentElement!.textContent).toContain("At assumed flood level (as saved)");
+    fireEvent.click(toggle);
+    const panel = screen.getByText("How this score is calculated").parentElement!.textContent!;
+    expect(panel).toContain("Assumed flooding intensity for Shah Alam (as saved)");
+    expect(panel).toContain("“At assumed flood level (as saved)” = 4");
+    expect(panel).toContain("Source: synthetic dataset 0.1.0-saved. Stored provenance note.");
+  });
+});
