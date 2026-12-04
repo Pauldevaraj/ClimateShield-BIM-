@@ -28,6 +28,8 @@ interface ProjectFormProps {
   errors: ValidationErrors;
   onChange: (draft: FormDraft) => void;
   onReset: () => void;
+  /** The reset button's text: a saved project resets to its saved inputs, a new screening to the demo project. */
+  resetLabel?: string;
 }
 
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -42,7 +44,13 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 const legendClass = "mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground";
 const controlClass = "h-11 border-input aria-[invalid=true]:border-2 aria-[invalid=true]:bg-red-50/40";
 
-export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormProps) {
+export function ProjectForm({
+  draft,
+  errors,
+  onChange,
+  onReset,
+  resetLabel = "Reset to demonstration project",
+}: ProjectFormProps) {
   const {
     data: { climate: climateDataset, vulnerability: vulnerabilityRules },
   } = useReferenceData();
@@ -253,7 +261,7 @@ export function ProjectForm({ draft, errors, onChange, onReset }: ProjectFormPro
 
           <Button type="button" variant="outline" className="h-11" onClick={onReset}>
             <RotateCcw aria-hidden="true" />
-            Reset to demonstration project
+            {resetLabel}
           </Button>
         </form>
       </CardContent>

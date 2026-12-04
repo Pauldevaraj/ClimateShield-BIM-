@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Pencil, ShieldCheck } from "lucide-react";
 import { AccountMenu } from "@/components/account-menu";
 import { AssumptionsPanel } from "@/components/assumptions-panel";
@@ -195,6 +195,18 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
     initial?.mode === "edit" ? savedStateOf({ project: initial.project, editToken: initial.editToken }) : null,
   );
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ state: "idle" });
+  /**
+   * An update was refused (403) or the project is gone (404): this browser can't change the saved
+   * project, so every later Save creates a new one, even after more edits. Cleared by a successful save.
+   */
+  const [mustSaveAsNew, setMustSaveAsNew] = useState(false);
+  /**
+   * What Reset returns to. A saved project opened from its link resets to its last saved inputs; a new
+   * screening resets to the demo project (ticket 07), even after it has been saved.
+   */
+  const [resetTo, setResetTo] = useState<{ input: ProjectInput; appliedHazards: HazardId[] } | null>(() =>
+    initial ? { input: initial.project.input, appliedHazards: initial.project.appliedHazards } : null,
+  );
   /** Per-field errors from a 422 on save (ticket 11), shown on the same inputs until the user edits. */
   const [serverErrors, setServerErrors] = useState<ValidationErrors>({});
   const online = useOnline();
@@ -224,9 +236,20 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
     setDraft(next);
   };
   const firstErrorField = [...FORM_FIELDS].find((key) => key in serverErrors) ?? null;
+  // A 422 can also name what isn't a form input (for example appliedHazards): those messages are shown in the save bar.
+  const otherErrors =
+    saveStatus.state === "failed" && saveStatus.failure.kind === "validation"
+      ? [...new Set(Object.entries(saveStatus.failure.fields).filter(([k]) => !FORM_FIELDS.has(k)).map(([, m]) => m))]
+      : [];
 
   const current: SaveRequest | null = input ? { input, appliedHazards } : null;
-  const dirty = current !== null && saved !== null && requestKey(current) !== saved.request;
+  const currentKey = current ? requestKey(current) : null;
+  /** The inputs on screen now, read when a save answers to tell whether the user edited meanwhile. */
+  const latestKey = useRef(currentKey);
+  useEffect(() => {
+    latestKey.current = currentKey;
+  }, [currentKey]);
+  const dirty = currentKey !== null && saved !== null && currentKey !== saved.request;
   // Results on screen use the live dataset once it has loaded; a project saved with another version is stale.
   const liveVersion = dataStatus === "live" ? dataVersion : null;
   const stale =
@@ -240,12 +263,22 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
    */
   const save = async (asNew = false) => {
     if (!current) return;
+    const sent = requestKey(current);
     setSaveStatus({ state: "saving" });
     const target = asNew ? null : saved;
     const result = target ? await updateProject(target.id, target.editToken, current) : await createProject(current);
+    // The user may have edited while the request was out: then its answer is about inputs no longer on screen.
+    const editedMeanwhile = latestKey.current !== sent;
     if (!result.ok) {
-      if (result.failure.kind === "validation") setServerErrors(formErrors(result.failure.fields));
-      setSaveStatus({ state: "failed", failure: result.failure });
+      const { failure } = result;
+      if (target && (failure.kind === "forbidden" || failure.kind === "not-found")) setMustSaveAsNew(true);
+      if (failure.kind === "validation" && editedMeanwhile) {
+        // The edits may have fixed it; the next save checks the inputs again.
+        setSaveStatus({ state: "idle" });
+        return;
+      }
+      if (failure.kind === "validation") setServerErrors(formErrors(failure.fields));
+      setSaveStatus({ state: "failed", failure });
       return;
     }
     const project = result.value;
@@ -254,15 +287,18 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
       if (editToken) rememberEditToken(project.id, editToken);
       window.history.replaceState(null, "", projectPath(project.id));
     }
+    setMustSaveAsNew(false);
+    if (resetTo) setResetTo({ input: project.input, appliedHazards: project.appliedHazards });
+    // Stored as sent. If the user edited meanwhile, "unsaved changes" shows instead of "Project saved".
     setSaved(savedStateOf({ project, editToken }));
-    setSaveStatus({ state: "saved" });
+    setSaveStatus(editedMeanwhile ? { state: "idle" } : { state: "saved" });
   };
 
   const reset = () => {
     setServerErrors({});
     clearSaveStatus();
-    setDraft(toDraft(DEMO_PROJECT));
-    setAppliedHazards([]);
+    setDraft(toDraft(resetTo?.input ?? DEMO_PROJECT));
+    setAppliedHazards(resetTo ? [...resetTo.appliedHazards] : []);
   };
 
   const toggleIntervention = (hazard: HazardId) => {
@@ -314,7 +350,13 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
             id="project-form"
             className={`${inputsOpenOnMobile || hasErrors ? "block" : "hidden"} w-full lg:block lg:max-w-[400px] lg:shrink-0`}
           >
-            <ProjectForm draft={draft} errors={errors} onChange={editDraft} onReset={reset} />
+            <ProjectForm
+              draft={draft}
+              errors={errors}
+              onChange={editDraft}
+              onReset={reset}
+              resetLabel={resetTo ? "Reset to saved inputs" : undefined}
+            />
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -334,7 +376,9 @@ function ClimateShieldScreen({ initial }: { initial?: EditableProject }) {
               status={saveStatus}
               onSave={() => save()}
               onSaveAsNew={() => save(true)}
+              mustSaveAsNew={mustSaveAsNew}
               firstErrorField={firstErrorField}
+              otherErrors={otherErrors}
               signInToSave={
                 account.state === "signed-out"
                   ? { href: "/sign-in?next=%2F", onLeave: () => keepPendingInputs({ draft, appliedHazards }) }
