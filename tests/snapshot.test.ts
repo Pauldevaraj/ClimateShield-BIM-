@@ -89,6 +89,28 @@ describe("ticket 08: score explanation", () => {
     const saved = { ...full, hazards: full.hazards.map((h) => ({ ...h, optionLabel: "Saved label" })) };
     expect(completeExplanation(saved, DEMO_PROJECT, DATA).hazards.every((h) => h.optionLabel === "Saved label")).toBe(true);
   });
+
+  it("takes no number from other data: a hazard missing from a stored explanation gets no option or base value", () => {
+    const full = calculateSnapshot(DEMO_PROJECT, [], DATA).explanation;
+    const partial = { ...full, hazards: full.hazards.filter((h) => h.hazard !== "flooding") };
+    const flooding = completeExplanation(partial, DEMO_PROJECT, DATA).hazards.find((h) => h.hazard === "flooding")!;
+    expect(flooding).toMatchObject({ option: null, baseVulnerability: null, optionLabel: null });
+  });
+
+  it("looks labels up by the stored characteristic and option, not by today's input", () => {
+    const full = calculateSnapshot(DEMO_PROJECT, [], DATA).explanation;
+    const older: SnapshotExplanation = {
+      ...full,
+      hazards: full.hazards.map(({ hazard, characteristic, baseVulnerability }) =>
+        hazard === "flooding"
+          ? { hazard, characteristic, option: "below", baseVulnerability: 5 }
+          : { hazard, characteristic, option: null, baseVulnerability },
+      ),
+    };
+    const flooding = completeExplanation(older, DEMO_PROJECT, DATA).hazards.find((h) => h.hazard === "flooding")!;
+    expect(flooding.optionLabel).toBe("Below assumed flood level");
+    expect(flooding.baseVulnerability).toBe(5);
+  });
 });
 
 describe("ticket 09: scenario sweep", () => {

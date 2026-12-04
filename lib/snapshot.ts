@@ -115,8 +115,11 @@ export function explainInput(
 }
 
 /**
- * A stored explanation with anything an older save lacks filled in from the
- * given data. What was stored always wins, so the numbers shown are the saved ones.
+ * A stored explanation with what an older save lacks filled in from the given
+ * data. Stored values always win. Only labels and the provisional band ranges
+ * are filled in; labels are looked up by the stored characteristic and option,
+ * and a hazard missing from the stored explanation gets no option or base
+ * vulnerability, so no number shown is taken from other data.
  */
 export function completeExplanation(
   stored: SnapshotExplanation,
@@ -124,15 +127,29 @@ export function completeExplanation(
   data: Pick<SnapshotData, "climate" | "vulnerability">,
 ): ReturnType<typeof explainInput> {
   const fallback = explainInput(input, data);
-  const defined = <T extends object>(o: T) =>
-    Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+  const { characteristics } = data.vulnerability;
   return {
-    ...fallback,
-    ...defined({ ...stored, hazards: undefined }),
-    hazards: fallback.hazards.map((f) => ({
-      ...f,
-      ...defined(stored.hazards.find((h) => h.hazard === f.hazard) ?? {}),
-    })),
+    datasetVersion: stored.datasetVersion,
+    datasetStatus: stored.datasetStatus,
+    criticalityAdjustment: stored.criticalityAdjustment,
+    locationProvenance: stored.locationProvenance,
+    locationName: stored.locationName ?? fallback.locationName,
+    buildingTypeLabel: stored.buildingTypeLabel ?? fallback.buildingTypeLabel,
+    riskBands: stored.riskBands ?? fallback.riskBands,
+    hazards: fallback.hazards.map((f) => {
+      const h = stored.hazards.find((x) => x.hazard === f.hazard);
+      if (!h) return { ...f, option: null, baseVulnerability: null, optionLabel: null };
+      const def = characteristics.find((c) => c.id === h.characteristic);
+      return {
+        hazard: h.hazard,
+        characteristic: h.characteristic,
+        option: h.option,
+        baseVulnerability: h.baseVulnerability,
+        characteristicLabel: h.characteristicLabel ?? def?.label ?? h.characteristic,
+        optionLabel:
+          h.optionLabel !== undefined ? h.optionLabel : (def?.options.find((o) => o.id === h.option)?.label ?? null),
+      };
+    }),
   };
 }
 

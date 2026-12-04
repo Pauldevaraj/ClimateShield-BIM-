@@ -17,10 +17,7 @@ function show(input: ProjectInput, explanation?: SnapshotExplanation) {
   render(<RiskDashboard assessment={assessment} explanation={explanation ?? explainInput(input, DATA)} />);
 }
 
-const toggleFor = (hazard: string) => {
-  const row = screen.getByRole("heading", { level: 3, name: new RegExp(`^${hazard}`) }).closest("li")!;
-  return row.querySelector<HTMLButtonElement>("button[aria-controls]")!;
-};
+const toggleFor = (hazard: string) => screen.getByRole("button", { name: `Show calculation for ${hazard}` });
 
 describe("score explanation panel", () => {
   it("points each toggle at a panel that exists, hidden until opened", () => {
@@ -33,6 +30,7 @@ describe("score explanation panel", () => {
     fireEvent.click(toggle);
     expect(panel.hidden).toBe(false);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.getAttribute("aria-label")).toBe("Hide calculation for Flooding");
   });
 
   it("shows the inputs, the +1 adjustment, raw score, band and source for the demo project", () => {
@@ -59,7 +57,7 @@ describe("score explanation panel", () => {
 
     show({ ...DEMO_PROJECT, buildingType: "school" });
     fireEvent.click(toggleFor("Flooding"));
-    expect(screen.getByText(/plus 0 for a school \(no criticality adjustment\)/)).toBeTruthy();
+    expect(screen.getByText(/plus 0 \(no criticality adjustment for school\)/)).toBeTruthy();
   });
 
   it("for a saved project, shows the stored explanation rather than today's reference data", () => {
@@ -76,5 +74,30 @@ describe("score explanation panel", () => {
     expect(text).toContain("“At assumed flood level (as saved)” = 4");
     expect(text).toContain("Very High (band 60–100)");
     expect(text).toContain("Source: synthetic dataset 0.1.0-saved. Stored provenance note.");
+    expect(screen.getByText(/Bands: .*Very High 60–100/)).toBeTruthy();
+  });
+
+  it("shows a result saved before labels were stored, with its stored numbers", () => {
+    const { hazards, datasetVersion, datasetStatus, criticalityAdjustment, locationProvenance } = calculateSnapshot(
+      DEMO_PROJECT,
+      [],
+      DATA,
+    ).explanation;
+    show(DEMO_PROJECT, {
+      datasetVersion,
+      datasetStatus,
+      criticalityAdjustment,
+      locationProvenance,
+      hazards: hazards.map(({ hazard, characteristic, option, baseVulnerability }) => ({
+        hazard,
+        characteristic,
+        option,
+        baseVulnerability,
+      })),
+    });
+    fireEvent.click(toggleFor("Flooding"));
+    const text = screen.getByText("How this score is calculated").parentElement!.textContent!;
+    expect(text).toContain("Floor elevation relative to assumed flood level “At assumed flood level” = 4");
+    expect(text).toContain("Very High (band 61–100)");
   });
 });
